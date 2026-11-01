@@ -149,7 +149,7 @@ export default function AttendancePage() {
           <p className="text-sm text-muted-foreground">날짜와 부서를 선택하여 출석을 기록합니다.</p>
         </div>
 
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <Button variant="outline" onClick={() => {
             const dataToExport = filteredList.map(s => ({
               이름: s.name,
@@ -159,18 +159,18 @@ export default function AttendancePage() {
               출석여부: attendance[s.id] ? '출석' : '결석'
             }));
             import('@/lib/export').then(m => m.downloadExcel(dataToExport, `${format(date, 'yyyy-MM-dd')}_${department}_출석부`));
-          }} className="flex-1 sm:flex-none">
+          }} className="flex-auto sm:flex-none">
             엑셀 다운로드
           </Button>
-          <Button variant="outline" onClick={() => setIsQrOpen(true)} className="flex-1 sm:flex-none">
+          <Button variant="outline" onClick={() => setIsQrOpen(true)} className="flex-auto sm:flex-none">
             <QrCode className="mr-2 h-4 w-4" />
             QR 출석 체크
           </Button>
-          <Button variant="outline" onClick={handleGrantTalent} disabled={isGrantingTalent} className="flex-1 sm:flex-none">
+          <Button variant="outline" onClick={handleGrantTalent} disabled={isGrantingTalent} className="flex-auto sm:flex-none">
             {isGrantingTalent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Coins className="mr-2 h-4 w-4" />}
             달란트 일괄 부여
           </Button>
-          <Button onClick={handleSave} disabled={isSaving} className="flex-1 sm:flex-none shadow-sm">
+          <Button onClick={handleSave} disabled={isSaving} className="flex-auto sm:flex-none shadow-sm">
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             출석 저장
           </Button>
