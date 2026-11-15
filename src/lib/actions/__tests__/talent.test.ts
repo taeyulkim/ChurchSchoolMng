@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getTalentTransactions, createTalentTransaction } from '../talent';
+import { getTalentTransactions, createTalentTransaction, grantTalentToMany } from '../talent';
 
 vi.mock('@/lib/supabase/server', () => {
   const mockSupabase = {
@@ -130,5 +130,54 @@ describe('Talent Actions', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('달란트 트랜잭션 실패');
+  });
+
+  // T-08: 여러 학생에게 같은 항목을 한 번에 부여한다 (규정 금액, 중복 학생 제거)
+  it('T-08: grantTalentToMany - 선택한 학생 전원에게 규정 금액으로 부여 행을 만든다', async () => {
+    const { revalidatePath } = await import('next/cache');
+
+    const result = await grantTalentToMany([3, 5, 5, 9], { category: 'evangelism' });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({ count: 3, perStudent: 5 });
+    expect(mockSupabase.insert).toHaveBeenCalledWith([
+      { student_id: 3, type: 'grant', amount: 5, reason: '전도', category: 'evangelism', recorded_by: 'teacher-user-id' },
+      { student_id: 5, type: 'grant', amount: 5, reason: '전도', category: 'evangelism', recorded_by: 'teacher-user-id' },
+      { student_id: 9, type: 'grant', amount: 5, reason: '전도', category: 'evangelism', recorded_by: 'teacher-user-id' },
+    ]);
+    expect(revalidatePath).toHaveBeenCalledWith('/talent');
+  });
+
+  // T-09: 출석 항목은 여기서 부여할 수 없다
+  it('T-09: grantTalentToMany - 출석 항목은 거부한다', async () => {
+    const result = await grantTalentToMany([1, 2], { category: 'attendance' });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('출석');
+    expect(mockSupabase.insert).not.toHaveBeenCalled();
+  });
+
+  // T-10: 학생을 선택하지 않으면 거부한다
+  it('T-10: grantTalentToMany - 선택한 학생이 없으면 거부한다', async () => {
+    const result = await grantTalentToMany([], { category: 'verse' });
+
+    expect(result.success).toBe(false);
+    expect(mockSupabase.insert).not.toHaveBeenCalled();
+  });
+
+  // T-11: 기타 항목은 수량과 사유를 직접 받고, 잘못된 수량은 거부한다
+  it('T-11: grantTalentToMany - 기타 항목은 입력한 수량/사유로 부여하고 잘못된 수량은 거부한다', async () => {
+    const ok = await grantTalentToMany([7], { category: 'other', amount: 3, memo: '  특송 참여  ' });
+
+    expect(ok.success).toBe(true);
+    expect(mockSupabase.insert).toHaveBeenCalledWith([
+      { student_id: 7, type: 'grant', amount: 3, reason: '특송 참여', category: 'other', recorded_by: 'teacher-user-id' },
+    ]);
+
+    mockSupabase.insert.mockClear();
+    const bad = await grantTalentToMany([7], { category: 'other', amount: 0 });
+
+    expect(bad.success).toBe(false);
+    expect(mockSupabase.insert).not.toHaveBeenCalled();
   });
 });

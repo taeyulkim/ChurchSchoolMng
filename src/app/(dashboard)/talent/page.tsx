@@ -1,13 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Coins, Search, Loader2, Plus, Minus, BookOpen, Download, RotateCcw, Filter, QrCode } from 'lucide-react';
+import { Coins, Search, Loader2, Plus, Minus, BookOpen, Download, RotateCcw, Filter, QrCode, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -26,11 +28,14 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
 import { getStudents } from '@/lib/actions/student';
+import { getAttendanceByDate } from '@/lib/actions/attendance';
+import { getKstDateString } from '@/lib/date-kst';
 import { getTalentHistory, getTalentRules, resetAllTalents } from '@/lib/actions/talent';
 import { isMasterAdmin } from '@/lib/actions/user';
 import { Database } from '@/lib/supabase/database.types';
 import { TalentQrScanDialog } from '@/components/talent/talent-qr-scan-dialog';
 import { TalentPassbookDialog } from '@/components/talent/talent-passbook-dialog';
+import { TalentBulkGrantDialog } from '@/components/talent/talent-bulk-grant-dialog';
 import { DEFAULT_TALENT_RULES, categoryLabel, type TalentRule } from '@/lib/talent-categories';
 import { normalizeCategory } from '@/lib/talent-passbook';
 
@@ -80,11 +85,31 @@ export default function TalentPage() {
   const [isQrScanOpen, setIsQrScanOpen] = useState(false);
   const [qrFoundStudent, setQrFoundStudent] = useState<StudentRow | null>(null);
 
+  const [onlyPresentToday, setOnlyPresentToday] = useState(false);
+  const [presentIds, setPresentIds] = useState<Set<number>>(new Set());
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+
+  // 첫 로딩에만 스피너를 보여줍니다. 부여/사용 후 갱신할 때 목록을 스피너로 바꾸면
+  // 페이지 높이가 줄어 스크롤이 맨 위로 튀므로, 목록을 그대로 둔 채 값만 갱신합니다.
   const loadData = async () => {
-    setIsLoading(true);
-    const [res, masterCheck, rulesRes] = await Promise.all([getStudents(), isMasterAdmin(), getTalentRules()]);
+    const [res, masterCheck, rulesRes, attendanceRes] = await Promise.all([
+      getStudents(),
+      isMasterAdmin(),
+      getTalentRules(),
+      getAttendanceByDate(getKstDateString()),
+    ]);
     setIsMaster(masterCheck);
     if (rulesRes.success && rulesRes.data) setRules(rulesRes.data);
+    if (attendanceRes.success && attendanceRes.data) {
+      setPresentIds(
+        new Set(
+          attendanceRes.data
+            .filter((a) => a.is_present && a.student_id != null)
+            .map((a) => a.student_id as number)
+        )
+      );
+    }
     if (res.success && res.data) {
       setTalentsData(res.data);
     } else {
@@ -100,8 +125,27 @@ export default function TalentPage() {
   const filteredTalents = talentsData.filter(student => {
     const matchesSearch = student.name.includes(searchQuery);
     const matchesDepartment = departmentFilter === '전체' || student.department === departmentFilter;
-    return matchesSearch && matchesDepartment;
+    const matchesPresent = !onlyPresentToday || presentIds.has(student.id);
+    return matchesSearch && matchesDepartment && matchesPresent;
   });
+
+  useEffect(() => {
+    if (highlightId === null) return;
+    const timer = window.setTimeout(() => setHighlightId(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
+
+  // 방금 작업한 학생 카드를 표시하고, 화면 밖이면 그 위치로 스크롤합니다.
+  const focusStudent = (id: number) => {
+    setHighlightId(id);
+    window.setTimeout(() => {
+      const el = document.getElementById(`talent-card-${id}`);
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const fullyVisible = rect.top >= 72 && rect.bottom <= window.innerHeight - 88;
+      if (!fullyVisible) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 200);
+  };
 
   const openPassbook = (student: StudentRow, mode: 'grant' | 'use') => {
     setPassbook({ student, mode });
@@ -167,16 +211,22 @@ export default function TalentPage() {
           <h1 className="text-2xl font-bold tracking-tight">달란트 관리</h1>
           <p className="text-sm text-muted-foreground">학생들의 달란트 통장을 확인하고 부여/사용합니다.</p>
         </div>
-        {isMaster && (
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto shadow-sm text-destructive border-destructive/30 hover:bg-destructive/10"
-            onClick={() => setIsResetDialogOpen(true)}
-          >
-            <RotateCcw className="mr-2 h-4 w-4" />
-            전 인원 달란트 초기화
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button className="w-full sm:w-auto shadow-sm" onClick={() => setIsBulkOpen(true)}>
+            <Users className="mr-2 h-4 w-4" />
+            달란트 일괄 부여
           </Button>
-        )}
+          {isMaster && (
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto shadow-sm text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={() => setIsResetDialogOpen(true)}
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              전 인원 달란트 초기화
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* 검색 바 및 엑셀 다운로드 */}
@@ -202,6 +252,16 @@ export default function TalentPage() {
               ))}
             </SelectContent>
           </Select>
+          <div className="flex h-11 w-full items-center gap-2 rounded-xl border bg-card px-3 shadow-sm sm:w-auto">
+            <Checkbox
+              id="only-present-today"
+              checked={onlyPresentToday}
+              onCheckedChange={(checked) => setOnlyPresentToday(checked === true)}
+            />
+            <label htmlFor="only-present-today" className="cursor-pointer select-none whitespace-nowrap text-sm">
+              오늘 출석자만 <span className="text-xs text-muted-foreground tabular-nums">({presentIds.size}명)</span>
+            </label>
+          </div>
           <Button variant="outline" className="w-full sm:w-auto h-11 shadow-sm" onClick={() => setIsQrScanOpen(true)}>
             <QrCode className="mr-2 h-4 w-4" />
             QR로 찾기
@@ -235,8 +295,22 @@ export default function TalentPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredTalents.length === 0 && (
+            <p className="col-span-full py-10 text-center text-sm text-muted-foreground">
+              {onlyPresentToday && presentIds.size === 0
+                ? '오늘 출석 기록이 없습니다. 출석 체크에서 출석을 먼저 저장해주세요.'
+                : '조건에 맞는 학생이 없습니다.'}
+            </p>
+          )}
           {filteredTalents.map((student) => (
-            <div key={student.id} className="bg-card rounded-2xl border p-5 shadow-sm flex flex-col gap-4 group hover:border-primary/30 transition-colors">
+            <div
+              key={student.id}
+              id={`talent-card-${student.id}`}
+              className={cn(
+                'bg-card rounded-2xl border p-5 shadow-sm flex flex-col gap-4 group hover:border-primary/30 transition-all scroll-mt-20',
+                highlightId === student.id && 'border-primary ring-2 ring-primary/40'
+              )}
+            >
               <div className="flex justify-between items-start">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-sm">
@@ -297,8 +371,24 @@ export default function TalentPage() {
         student={passbook?.student ?? null}
         initialMode={passbook?.mode ?? 'grant'}
         rules={rules}
-        onClose={() => setPassbook(null)}
+        onClose={() => {
+          const id = passbook?.student.id;
+          setPassbook(null);
+          if (id != null) focusStudent(id);
+        }}
         onChanged={loadData}
+      />
+
+      {/* 달란트 일괄 부여 (항목 + 학생 여러 명, 출석 제외) */}
+      <TalentBulkGrantDialog
+        open={isBulkOpen}
+        onOpenChange={setIsBulkOpen}
+        students={talentsData}
+        rules={rules}
+        presentIds={presentIds}
+        initialDepartment={departmentFilter}
+        initialOnlyPresent={onlyPresentToday}
+        onDone={loadData}
       />
 
       {/* 변경 이력 다운로드 기간 선택 다이얼로그 */}

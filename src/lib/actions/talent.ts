@@ -345,6 +345,27 @@ export interface TalentGrantItem {
   memo?: string;
 }
 
+interface ResolvedGrant {
+  amount: number;
+  reason: string;
+  category: string;
+}
+
+/** 부여 항목을 실제 금액/사유로 바꿉니다. 규정 항목은 클라이언트 값이 아닌 서버가 조회한 규정 금액을 씁니다. */
+function resolveGrantItem(item: TalentGrantItem, rules: Map<string, TalentRule>): ResolvedGrant | { error: string } {
+  if (item.category === 'other') {
+    const amount = item.amount ?? 0;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1000) {
+      return { error: '기타 항목의 수량은 1~1000 사이의 정수여야 합니다.' };
+    }
+    return { amount, reason: item.memo?.trim() ? item.memo.trim().slice(0, 100) : '기타', category: 'other' };
+  }
+
+  const rule = rules.get(item.category);
+  if (!rule) return { error: '알 수 없는 항목입니다.' };
+  return { amount: rule.amount, reason: rule.label, category: item.category };
+}
+
 /**
  * 한 학생에게 여러 항목을 한 번에 부여합니다 (통장의 한 행).
  * 규정 항목(출석/암송/전도/성경책/생일)은 클라이언트가 보낸 금액이 아니라
@@ -373,30 +394,12 @@ export async function grantTalentsBatch(
     }[] = [];
 
     for (const item of items) {
-      if (item.category === 'other') {
-        const amount = item.amount ?? 0;
-        if (!Number.isInteger(amount) || amount < 1 || amount > 1000) {
-          return { success: false, error: '기타 항목의 수량은 1~1000 사이의 정수여야 합니다.' };
-        }
-        rows.push({
-          student_id: studentId,
-          type: 'grant',
-          amount,
-          reason: item.memo?.trim() ? item.memo.trim().slice(0, 100) : '기타',
-          category: 'other',
-          recorded_by: user?.id ?? null,
-        });
-        continue;
-      }
-
-      const rule = rules.get(item.category);
-      if (!rule) return { success: false, error: '알 수 없는 항목입니다.' };
+      const resolved = resolveGrantItem(item, rules);
+      if ('error' in resolved) return { success: false, error: resolved.error };
       rows.push({
         student_id: studentId,
         type: 'grant',
-        amount: rule.amount,
-        reason: rule.label,
-        category: item.category,
+        ...resolved,
         recorded_by: user?.id ?? null,
       });
     }
@@ -414,6 +417,59 @@ export async function grantTalentsBatch(
     revalidatePath('/dashboard');
 
     return { success: true, data: { total } };
+  } catch (err) {
+    return handleSupabaseError(err);
+  }
+}
+
+const MAX_BULK_STUDENTS = 500;
+
+/**
+ * 선택한 여러 학생에게 같은 항목의 달란트를 한 번에 부여합니다.
+ * 출석은 출석 체크 화면의 '달란트 일괄 부여'(중복 방지 포함)로만 부여하므로 여기서는 거부합니다.
+ */
+export async function grantTalentToMany(
+  studentIds: number[],
+  item: TalentGrantItem
+): Promise<ActionResponse<{ count: number; perStudent: number }>> {
+  if (item.category === 'attendance') {
+    return { success: false, error: "출석 달란트는 출석 체크 화면의 '달란트 일괄 부여'로 부여해주세요." };
+  }
+
+  const ids = Array.from(new Set(studentIds.filter((id) => Number.isInteger(id) && id > 0)));
+  if (ids.length === 0) return { success: false, error: '달란트를 부여할 학생을 선택해주세요.' };
+  if (ids.length > MAX_BULK_STUDENTS) {
+    return { success: false, error: `한 번에 ${MAX_BULK_STUDENTS}명까지만 부여할 수 있습니다.` };
+  }
+
+  try {
+    const rulesRes = await getTalentRules();
+    const rules = new Map((rulesRes.data ?? DEFAULT_TALENT_RULES).map((r) => [r.category, r]));
+
+    const resolved = resolveGrantItem(item, rules);
+    if ('error' in resolved) return { success: false, error: resolved.error };
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      return { success: true, data: { count: ids.length, perStudent: resolved.amount } };
+    }
+
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    const rows = ids.map((studentId) => ({
+      student_id: studentId,
+      type: 'grant' as const,
+      ...resolved,
+      recorded_by: user?.id ?? null,
+    }));
+
+    const { error } = await supabase.from('talent_transactions').insert(rows as never);
+    if (error) return handleSupabaseError(error);
+
+    revalidatePath('/talent');
+    revalidatePath('/dashboard');
+
+    return { success: true, data: { count: ids.length, perStudent: resolved.amount } };
   } catch (err) {
     return handleSupabaseError(err);
   }

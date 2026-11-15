@@ -512,7 +512,7 @@ function PassbookBody({ student, initialMode, rules, onChanged }: PassbookBodyPr
   );
 }
 
-function ChipButton({ label, sub, pressed, onClick }: { label: string; sub: string; pressed: boolean; onClick: () => void }) {
+export function ChipButton({ label, sub, pressed, onClick }: { label: string; sub: string; pressed: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
