@@ -6,7 +6,6 @@ import {
   TrendingUp,
   CalendarDays,
   ArrowUpRight,
-  LineChart,
   BarChart3,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -19,25 +18,21 @@ import { getRecentActivities } from '@/lib/actions/activity';
 import {
   getDepartmentAttendanceRateTrend,
   getTalentRanking,
-  getDepartmentTalentPerAttendeeTrend,
-  getFrequentAbsentees,
+  getDepartmentTalentByCategory,
+  getStudentAttendanceInsights,
+  getNewStudentRetention,
 } from '@/lib/actions/analytics';
-import { TrendChart } from '@/components/charts/trend-chart';
 import { TalentRankingCard } from '@/components/dashboard/talent-ranking-card';
 import { AbsenteeCard } from '@/components/dashboard/absentee-card';
+import { AttendanceTrendCard } from '@/components/dashboard/attendance-trend-card';
+import { AttendanceSegmentsCard } from '@/components/dashboard/attendance-segments-card';
+import { RetentionCard } from '@/components/dashboard/retention-card';
+import { TalentCategoryCard } from '@/components/dashboard/talent-category-card';
 import { isFeatureDisabled } from '@/lib/feature-flags';
 import { format, parseISO, formatDistanceToNow, endOfMonth, startOfDay, endOfDay, addDays, isSameDay } from 'date-fns';
 import { TodayCard } from '@/components/dashboard/today-card';
 import { ko } from 'date-fns/locale';
 import { getKstNow } from '@/lib/date-kst';
-
-const DEPARTMENT_CHART_COLOR: Record<string, string> = {
-  유아부: 'var(--chart-1)',
-  유치부: 'var(--chart-2)',
-  어린이부: 'var(--chart-3)',
-  청소년부: 'var(--chart-4)',
-  청년부: 'var(--chart-5)',
-};
 
 /**
  * 대시보드 메인 페이지
@@ -54,8 +49,9 @@ export default async function DashboardPage() {
     recentActivities,
     departmentAttendanceTrend,
     talentRanking,
-    departmentTalentTrend,
-    frequentAbsentees,
+    talentByCategory,
+    attendanceInsights,
+    newStudentRetention,
   ] = await Promise.all([
     getStudentCount(),
     getNewStudentCountThisMonth(),
@@ -65,14 +61,10 @@ export default async function DashboardPage() {
     getRecentActivities(),
     getDepartmentAttendanceRateTrend(8),
     getTalentRanking(),
-    getDepartmentTalentPerAttendeeTrend(8),
-    getFrequentAbsentees(),
+    getDepartmentTalentByCategory(8),
+    getStudentAttendanceInsights(),
+    getNewStudentRetention(),
   ]);
-
-  const departmentTrendMax = Math.max(
-    1,
-    ...departmentTalentTrend.flatMap((d) => d.points.map((p) => p.value ?? 0))
-  );
 
   const totalStudents = departmentAttendance.reduce((sum, d) => sum + d.total, 0);
   const totalPresent = departmentAttendance.reduce((sum, d) => sum + d.present, 0);
@@ -249,72 +241,24 @@ export default async function DashboardPage() {
           데이터 분석
         </h2>
 
-        {/* 부서별 출석률 추이 */}
-        <div className="rounded-2xl border bg-card shadow-sm">
-          <div className="flex items-center justify-between p-5 pb-2">
-            <div>
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <LineChart className="h-4 w-4 text-primary" />
-                부서별 출석률 추이 (최근 8주)
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">해당 주에 출석 체크가 기록된 학생 대비 출석 비율. 출석 체크를 하지 않은 주는 선이 끊겨 보입니다.</p>
-            </div>
-          </div>
-          <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {departmentAttendanceTrend.map((dept) => (
-              <div key={dept.department}>
-                <p className="text-xs font-medium mb-1 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DEPARTMENT_CHART_COLOR[dept.department] }} />
-                  {dept.department}
-                </p>
-                <TrendChart
-                  data={dept.points}
-                  color={DEPARTMENT_CHART_COLOR[dept.department]}
-                  height={90}
-                  valueSuffix="%"
-                  area
-                  compact
-                />
-              </div>
-            ))}
-          </div>
+        {/* 부서별 출석률 추이 (평소 범위 띠, 행사 표시) */}
+        <AttendanceTrendCard trends={departmentAttendanceTrend} />
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* 부서별 출석 유형 */}
+          <AttendanceSegmentsCard segments={attendanceInsights.segments} />
+          {/* 새 친구 정착률 */}
+          <RetentionCard cohorts={newStudentRetention} />
         </div>
 
         {/* 출석이 뜸해진 학생 */}
-        <AbsenteeCard students={frequentAbsentees} counselingEnabled={!isFeatureDisabled('counseling')} />
+        <AbsenteeCard students={attendanceInsights.absentees} counselingEnabled={!isFeatureDisabled('counseling')} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           {/* 학생별 달란트 획득 순위 */}
           <TalentRankingCard students={talentRanking} />
-
-          {/* 부서별 출석인원당 달란트 추이 */}
-          <div className="rounded-2xl border bg-card shadow-sm">
-            <div className="p-5 pb-2">
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                부서별 출석인원당 달란트 추이
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">출석한 학생 1명당 부여된 달란트 (최근 8주, 정정한 달란트는 뺍니다)</p>
-            </div>
-            <div className="p-5 pt-3 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
-              {departmentTalentTrend.map((dept) => (
-                <div key={dept.department}>
-                  <p className="text-xs font-medium mb-1 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DEPARTMENT_CHART_COLOR[dept.department] }} />
-                    {dept.department}
-                  </p>
-                  <TrendChart
-                    data={dept.points}
-                    color={DEPARTMENT_CHART_COLOR[dept.department]}
-                    height={70}
-                    yMax={departmentTrendMax}
-                    valueSuffix="개"
-                    compact
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* 부서별 달란트 항목 구성 */}
+          <TalentCategoryCard departments={talentByCategory} />
         </div>
       </div>
 

@@ -33,3 +33,22 @@ describe('TrendChart 기록 없는 주', () => {
     expect(screen.getByText('기록 없음')).toBeInTheDocument();
   });
 });
+
+describe('TrendChart 평소 범위와 행사', () => {
+  it('TC-03: 평소 범위 띠를 그리고, 띠 아래로 벗어난 점을 표시하며, 행사가 있는 주에 ▲를 단다', () => {
+    const { container } = render(
+      <TrendChart
+        data={[
+          { label: '11/17', value: 80, band: { low: 60, high: 95 }, flag: null },
+          { label: '11/24', value: 40, band: { low: 60, high: 95 }, flag: 'low', events: ['추수감사절'] },
+        ]}
+        color="red"
+        valueSuffix="%"
+        compact
+      />
+    );
+    expect(screen.getByTestId('trend-band')).toBeInTheDocument();
+    expect(container.querySelectorAll('rect[data-flag="low"]')).toHaveLength(1);
+    expect(screen.getAllByTestId('trend-event')).toHaveLength(1);
+  });
+});

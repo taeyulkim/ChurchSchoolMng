@@ -25,8 +25,9 @@ vi.mock('@/lib/actions/activity', () => ({ getRecentActivities: vi.fn().mockReso
 vi.mock('@/lib/actions/analytics', () => ({
   getDepartmentAttendanceRateTrend: vi.fn().mockResolvedValue([]),
   getTalentRanking: vi.fn().mockResolvedValue([]),
-  getDepartmentTalentPerAttendeeTrend: vi.fn().mockResolvedValue([]),
-  getFrequentAbsentees: vi.fn().mockResolvedValue([]),
+  getDepartmentTalentByCategory: vi.fn().mockResolvedValue([]),
+  getNewStudentRetention: vi.fn().mockResolvedValue([]),
+  getStudentAttendanceInsights: vi.fn().mockResolvedValue({ absentees: [], segments: [] }),
 }));
 
 async function renderDashboard() {

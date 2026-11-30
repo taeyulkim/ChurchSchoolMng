@@ -6,6 +6,14 @@ export interface TrendPoint {
   label: string;
   /** 기록이 없는 구간은 null - 0으로 그리지 않고 선을 끊습니다 */
   value: number | null;
+  /** 툴팁에 함께 보여줄 설명 (예: '12/24명') */
+  detail?: string | null;
+  /** 평소 범위 띠 */
+  band?: { low: number; high: number } | null;
+  /** 평소 범위를 벗어난 점: low면 빨간 점으로 강조 */
+  flag?: 'low' | 'high' | null;
+  /** 그 구간의 행사 (아래쪽에 ▲ 표시, 툴팁에 이름) */
+  events?: string[];
 }
 
 interface TrendChartProps {
@@ -63,6 +71,8 @@ function splitSegments(data: TrendPoint[]): number[][] {
  * - 마우스 호버와 터치 모두 크로스헤어 + 툴팁을 지원합니다.
  * - compact=true면 미니 스파크라인으로 렌더링합니다 (부서별 소형 차트용).
  * - 값이 null인 주(기록 없음)는 0으로 그리지 않고 선을 끊습니다.
+ * - band가 있으면 평소 범위를 옅은 띠로 그리고, 띠 아래로 벗어난 점(flag='low')은 빨간 점으로 강조합니다.
+ * - events가 있는 주는 아래쪽에 ▲ 표시를 하고 툴팁에 행사 이름을 보여줍니다.
  */
 export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', area = false, compact = false }: TrendChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -88,6 +98,28 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
   const pathD = segments.map(segmentPath).join(' ');
   const areaD = segments
     .map((seg) => `${segmentPath(seg)} L ${xFor(seg[seg.length - 1])} ${padTop + plotH} L ${xFor(seg[0])} ${padTop + plotH} Z`)
+    .join(' ');
+
+  // 평소 범위 띠: band가 있는 점끼리 이어진 구간마다 위 경계 → 아래 경계(역순)로 닫은 도형
+  const bandSegments: number[][] = [];
+  let bandCurrent: number[] = [];
+  data.forEach((d, i) => {
+    if (d.band) bandCurrent.push(i);
+    else if (bandCurrent.length) {
+      bandSegments.push(bandCurrent);
+      bandCurrent = [];
+    }
+  });
+  if (bandCurrent.length) bandSegments.push(bandCurrent);
+  const bandD = bandSegments
+    .map((seg) => {
+      const edge = (seg.length === 1 ? [seg[0], seg[0]] : seg);
+      const half = seg.length === 1 ? plotW / Math.max(1, data.length - 1) / 4 : 0;
+      const xs = (i: number, j: number) => xFor(i) + (seg.length === 1 ? (j === 0 ? -half : half) : 0);
+      const top = edge.map((i, j) => `${j === 0 ? 'M' : 'L'} ${xs(i, j)} ${yFor(data[i].band!.high)}`).join(' ');
+      const bottom = [...edge].reverse().map((i, j) => `L ${xs(i, edge.length - 1 - j)} ${yFor(data[i].band!.low)}`).join(' ');
+      return `${top} ${bottom} Z`;
+    })
     .join(' ');
 
   const updateFromClientX = (clientX: number, rect: DOMRect) => {
@@ -138,6 +170,8 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
 
       <div className="relative min-w-0 flex-1 select-none">
         <svg viewBox={`0 0 ${VB_W} ${height}`} width="100%" height={height} preserveAspectRatio="none" className="absolute inset-0 overflow-visible">
+          {bandD && <path d={bandD} fill={color} fillOpacity={0.12} stroke="none" data-testid="trend-band" />}
+
           {area && segments.length > 0 && (
             <>
               <defs>
@@ -174,20 +208,27 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
             vectorEffect="non-scaling-stroke"
           />
 
-          {data.map((d, i) => d.value === null ? null : (
-            <rect
-              key={i}
-              x={xFor(i) - dotSize / 2}
-              y={yFor(d.value) - dotSize / 2}
-              width={dotSize}
-              height={dotSize}
-              rx={dotSize / 2}
-              fill={i === hoverIdx ? color : 'var(--card)'}
-              stroke={color}
-              strokeWidth={1.4}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          {data.map((d, i) => {
+            if (d.value === null) return null;
+            const low = d.flag === 'low';
+            const size = low ? dotSize * 1.6 : dotSize;
+            const dotColor = low ? 'var(--destructive)' : color;
+            return (
+              <rect
+                key={i}
+                x={xFor(i) - size / 2}
+                y={yFor(d.value) - size / 2}
+                width={size}
+                height={size}
+                rx={size / 2}
+                fill={low || i === hoverIdx ? dotColor : 'var(--card)'}
+                stroke={dotColor}
+                strokeWidth={1.4}
+                vectorEffect="non-scaling-stroke"
+                data-flag={d.flag ?? undefined}
+              />
+            );
+          })}
 
           {hoverIdx !== null && (
             <line
@@ -234,6 +275,21 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
           </span>
         )}
 
+        {/* 행사가 있던 주 표시 */}
+        {data.map((d, i) =>
+          d.events && d.events.length > 0 ? (
+            <span
+              key={`event-${i}`}
+              aria-hidden
+              data-testid="trend-event"
+              className="pointer-events-none absolute -translate-x-1/2 leading-none text-amber-600 dark:text-amber-400"
+              style={{ left: `${xPct(i)}%`, top: `${((padTop + plotH) / height) * 100}%`, marginTop: -8, fontSize: compact ? 8 : 10 }}
+            >
+              ▲
+            </span>
+          ) : null
+        )}
+
         {values.length === 0 && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
             기록 없음
@@ -260,13 +316,28 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
 
         {hovered && hoverIdx !== null && (
           <div
-            className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm"
-            style={{ left: `${xPct(hoverIdx)}%` }}
+            className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm"
+            style={{
+              left: `${xPct(hoverIdx)}%`,
+              // 양 끝에서는 카드 밖으로 넘치지 않게 한쪽으로 붙입니다
+              transform: hoverIdx < data.length / 3 ? 'translateX(0)' : hoverIdx > (data.length * 2) / 3 ? 'translateX(-100%)' : 'translateX(-50%)',
+            }}
           >
             <span className="font-medium">{hovered.label}</span>
             <span className="ml-1 text-muted-foreground">
               {hovered.value === null ? '기록 없음' : `${formatValue(hovered.value)}${valueSuffix}`}
+              {hovered.detail ? ` (${hovered.detail})` : ''}
             </span>
+            {hovered.flag === 'low' && <span className="block font-medium text-destructive">평소보다 낮음</span>}
+            {hovered.flag === 'high' && <span className="block font-medium text-emerald-600 dark:text-emerald-400">평소보다 높음</span>}
+            {hovered.band && (
+              <span className="block text-muted-foreground">
+                평소 범위 {hovered.band.low}~{hovered.band.high}{valueSuffix}
+              </span>
+            )}
+            {hovered.events?.map((e) => (
+              <span key={e} className="block text-amber-700 dark:text-amber-300">▲ {e}</span>
+            ))}
           </div>
         )}
       </div>
