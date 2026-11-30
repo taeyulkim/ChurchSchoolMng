@@ -66,7 +66,7 @@ export function BottomNav({ permissions = {} }: { permissions?: Record<string, b
                 />
                 <span
                   className={cn(
-                    'text-[10px] font-medium leading-none transition-all duration-200',
+                    'text-xs font-medium leading-none transition-all duration-200',
                     active ? 'font-semibold' : ''
                   )}
                 >
@@ -105,7 +105,7 @@ export function BottomNav({ permissions = {} }: { permissions?: Record<string, b
             </svg>
             <span
               className={cn(
-                'text-[10px] font-medium leading-none',
+                'text-xs font-medium leading-none',
                 isMoreActive ? 'font-semibold' : ''
               )}
             >

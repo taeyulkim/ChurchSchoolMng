@@ -25,7 +25,8 @@ import {
 } from '@/lib/actions/analytics';
 import { TrendChart } from '@/components/charts/trend-chart';
 import { TalentRankingCard } from '@/components/dashboard/talent-ranking-card';
-import { format, parseISO, formatDistanceToNow, endOfMonth, startOfDay } from 'date-fns';
+import { format, parseISO, formatDistanceToNow, endOfMonth, startOfDay, endOfDay, addDays, isSameDay } from 'date-fns';
+import { TodayCard } from '@/components/dashboard/today-card';
 import { ko } from 'date-fns/locale';
 import { getKstNow } from '@/lib/date-kst';
 
@@ -95,6 +96,28 @@ export default async function DashboardPage() {
         .slice(0, 5)
     : [];
 
+  // '오늘' 카드: 내 부서 출석, 오늘 생일, 앞으로 7일 일정
+  const scheduleItems = scheduleRes.success && scheduleRes.data ? scheduleRes.data : [];
+  const myDeptAttendance = departmentAttendance.find(d => d.department === myDepartment);
+  const todayAttendance = myDeptAttendance
+    ? { label: myDeptAttendance.department, present: myDeptAttendance.present, total: myDeptAttendance.total }
+    : { label: '전체', present: totalPresent, total: totalStudents };
+  const birthdaysToday = scheduleItems
+    .filter(e => e.isBirthday && isSameDay(new Date(e.event_date), now))
+    .map(e => e.title.replace(/\s*생일\s*🎂\s*$/, ''));
+  const weekEnd = endOfDay(addDays(now, 6));
+  const upcomingWeek = scheduleItems
+    .filter(e => {
+      if (e.isBirthday) return false;
+      const d = new Date(e.event_date);
+      return d >= todayStart && d <= weekEnd;
+    })
+    .slice(0, 4)
+    .map(e => {
+      const d = new Date(e.event_date);
+      return { id: e.id, title: e.title, dateLabel: format(d, 'M/d (eee)', { locale: ko }), isToday: isSameDay(d, now) };
+    });
+
   return (
     <div className="space-y-8">
       {/* 환영 메시지 */}
@@ -106,6 +129,14 @@ export default async function DashboardPage() {
           이번 주 교회학교 현황을 확인하세요.
         </p>
       </div>
+
+      {/* 오늘: 주일 아침에 가장 먼저 필요한 것 */}
+      <TodayCard
+        dateLabel={format(now, 'M월 d일 (eee)', { locale: ko })}
+        attendance={todayAttendance}
+        birthdays={birthdaysToday}
+        upcoming={upcomingWeek}
+      />
 
       {/* 통계 카드 그리드 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
