@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Coins, Search, Loader2, Plus, Minus, BookOpen, Download, RotateCcw, Filter, QrCode, Users } from 'lucide-react';
+import { Coins, Search, Loader2, Plus, Minus, BookOpen, Download, RotateCcw, Filter, QrCode, Users, MoreHorizontal } from 'lucide-react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 
@@ -10,6 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -204,6 +210,17 @@ export default function TalentPage() {
     }
   };
 
+  const handleExcelExport = () => {
+    const dataToExport = filteredTalents.map(s => ({
+      부서: s.department,
+      이름: s.name,
+      학교: s.school || '',
+      학년: s.grade || '',
+      누적달란트: s.total_talents || 0
+    }));
+    import('@/lib/export').then(m => m.downloadExcel(dataToExport, `달란트현황`));
+  };
+
   return (
     <div className="space-y-6">
       {/* 헤더 */}
@@ -212,77 +229,95 @@ export default function TalentPage() {
           <h1 className="text-2xl font-bold tracking-tight">달란트 관리</h1>
           <p className="text-sm text-muted-foreground">학생들의 달란트 통장을 확인하고 부여/사용합니다.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <Button className="w-full sm:w-auto shadow-sm" onClick={() => setIsBulkOpen(true)}>
+        {/* 휴대폰: 주 버튼(일괄 부여) + 더보기 메뉴 / PC: 모든 버튼 */}
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button className="h-10 flex-1 sm:h-8 sm:flex-none shadow-sm" onClick={() => setIsBulkOpen(true)}>
             <Users className="mr-2 h-4 w-4" />
             달란트 일괄 부여
           </Button>
           {isMaster && (
             <Button
               variant="outline"
-              className="w-full sm:w-auto shadow-sm text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="hidden sm:inline-flex shadow-sm text-destructive border-destructive/30 hover:bg-destructive/10"
               onClick={() => setIsResetDialogOpen(true)}
             >
               <RotateCcw className="mr-2 h-4 w-4" />
               전 인원 달란트 초기화
             </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="더보기"
+              className="sm:hidden inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-muted dark:border-input dark:bg-input/30"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+              더보기
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleExcelExport}>엑셀 다운로드</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setIsExportDialogOpen(true)}>
+                <Download className="mr-2 h-4 w-4" />
+                변경 이력 엑셀 다운로드
+              </DropdownMenuItem>
+              {isMaster && (
+                <DropdownMenuItem className="text-destructive" onClick={() => setIsResetDialogOpen(true)}>
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  전 인원 달란트 초기화
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      {/* 검색 바 및 엑셀 다운로드 */}
+      {/* 검색·필터 (휴대폰은 두 줄: 검색+부서 / 오늘 출석자+QR) 및 엑셀 다운로드(PC) */}
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-center w-full">
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto sm:flex-1">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="이름으로 학생 검색..."
-              className="pl-9 h-11 bg-card rounded-xl shadow-sm border-transparent focus-visible:bg-background"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="flex gap-2 w-full sm:w-auto sm:flex-1">
+            <div className="relative min-w-0 flex-1 sm:max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="이름으로 학생 검색..."
+                className="pl-9 h-11 bg-card rounded-xl shadow-sm border-transparent focus-visible:bg-background"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <Select value={departmentFilter} onValueChange={(val) => val && setDepartmentFilter(val)}>
+              <SelectTrigger className="w-[120px] shrink-0 sm:w-[140px] h-11 bg-card shadow-sm">
+                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="부서 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                {DEPARTMENTS.map((dept) => (
+                  <SelectItem key={dept} value={dept}>{dept === '전체' ? '전체 부서' : dept}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <Select value={departmentFilter} onValueChange={(val) => val && setDepartmentFilter(val)}>
-            <SelectTrigger className="w-full sm:w-[140px] h-11 bg-card shadow-sm">
-              <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
-              <SelectValue placeholder="부서 선택" />
-            </SelectTrigger>
-            <SelectContent>
-              {DEPARTMENTS.map((dept) => (
-                <SelectItem key={dept} value={dept}>{dept === '전체' ? '전체 부서' : dept}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className="flex h-11 w-full items-center gap-2 rounded-xl border bg-card px-3 shadow-sm sm:w-auto">
-            <Checkbox
-              id="only-present-today"
-              checked={onlyPresentToday}
-              onCheckedChange={(checked) => setOnlyPresentToday(checked === true)}
-            />
-            <label htmlFor="only-present-today" className="cursor-pointer select-none whitespace-nowrap text-sm">
-              오늘 출석자만 <span className="text-xs text-muted-foreground tabular-nums">({presentIds.size}명)</span>
-            </label>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 shadow-sm sm:flex-none">
+              <Checkbox
+                id="only-present-today"
+                checked={onlyPresentToday}
+                onCheckedChange={(checked) => setOnlyPresentToday(checked === true)}
+              />
+              <label htmlFor="only-present-today" className="cursor-pointer select-none whitespace-nowrap text-sm">
+                오늘 출석자만 <span className="text-xs text-muted-foreground tabular-nums">({presentIds.size}명)</span>
+              </label>
+            </div>
+            <Button variant="outline" className="flex-1 sm:flex-none h-11 shadow-sm" onClick={() => setIsQrScanOpen(true)}>
+              <QrCode className="mr-2 h-4 w-4" />
+              QR로 찾기
+            </Button>
           </div>
-          <Button variant="outline" className="w-full sm:w-auto h-11 shadow-sm" onClick={() => setIsQrScanOpen(true)}>
-            <QrCode className="mr-2 h-4 w-4" />
-            QR로 찾기
-          </Button>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <Button variant="outline" className="w-full sm:w-auto shadow-sm" onClick={() => {
-            const dataToExport = filteredTalents.map(s => ({
-              부서: s.department,
-              이름: s.name,
-              학교: s.school || '',
-              학년: s.grade || '',
-              누적달란트: s.total_talents || 0
-            }));
-            import('@/lib/export').then(m => m.downloadExcel(dataToExport, `달란트현황`));
-          }}>
+        <div className="hidden sm:flex gap-2">
+          <Button variant="outline" className="shadow-sm" onClick={handleExcelExport}>
             엑셀 다운로드
           </Button>
-          <Button variant="outline" className="w-full sm:w-auto shadow-sm" onClick={() => setIsExportDialogOpen(true)}>
+          <Button variant="outline" className="shadow-sm" onClick={() => setIsExportDialogOpen(true)}>
             <Download className="mr-2 h-4 w-4" />
             변경 이력 엑셀 다운로드
           </Button>
@@ -339,7 +374,7 @@ export default function TalentPage() {
             <div className="flex gap-2 pt-2 border-t border-muted/50 mt-1">
               <Button 
                 variant="outline" 
-                className="flex-1 h-9 bg-emerald-50/50 hover:bg-emerald-100/50 hover:text-emerald-700 text-emerald-600 border-emerald-200"
+                className="flex-1 h-9 bg-emerald-50/50 hover:bg-emerald-100/50 hover:text-emerald-700 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-200 dark:text-emerald-300 dark:border-emerald-900"
                 onClick={() => openPassbook(student, 'grant')}
               >
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -347,7 +382,7 @@ export default function TalentPage() {
               </Button>
               <Button 
                 variant="outline" 
-                className="flex-1 h-9 bg-rose-50/50 hover:bg-rose-100/50 hover:text-rose-700 text-rose-600 border-rose-200"
+                className="flex-1 h-9 bg-rose-50/50 hover:bg-rose-100/50 hover:text-rose-700 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 dark:hover:text-rose-200 dark:text-rose-300 dark:border-rose-900"
                 onClick={() => openPassbook(student, 'use')}
               >
                 <Minus className="mr-1.5 h-3.5 w-3.5" />
@@ -499,7 +534,7 @@ export default function TalentPage() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  className="flex-1 bg-emerald-50/50 hover:bg-emerald-100/50 hover:text-emerald-700 text-emerald-600 border-emerald-200"
+                  className="flex-1 bg-emerald-50/50 hover:bg-emerald-100/50 hover:text-emerald-700 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-200 dark:text-emerald-300 dark:border-emerald-900"
                   onClick={() => { openPassbook(qrFoundStudent, 'grant'); setQrFoundStudent(null); }}
                 >
                   <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -507,7 +542,7 @@ export default function TalentPage() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 bg-rose-50/50 hover:bg-rose-100/50 hover:text-rose-700 text-rose-600 border-rose-200"
+                  className="flex-1 bg-rose-50/50 hover:bg-rose-100/50 hover:text-rose-700 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 dark:hover:text-rose-200 dark:text-rose-300 dark:border-rose-900"
                   onClick={() => { openPassbook(qrFoundStudent, 'use'); setQrFoundStudent(null); }}
                 >
                   <Minus className="mr-1.5 h-3.5 w-3.5" />

@@ -74,7 +74,7 @@ export default function PromotionPage() {
   if (!isLoading && !isMaster) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-4">
-        <div className="bg-amber-50 text-amber-600 p-6 rounded-full">
+        <div className="bg-amber-50 text-amber-600 p-6 rounded-full dark:bg-amber-950/40 dark:text-amber-300">
           <ShieldAlert className="h-12 w-12" />
         </div>
         <h1 className="text-2xl font-bold">접근 권한이 없습니다</h1>
@@ -180,14 +180,14 @@ export default function PromotionPage() {
           )}
 
           {preview && preview.missingBirthDate.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 space-y-2">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 space-y-2 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
               <p className="font-medium flex items-center gap-1.5">
                 <AlertTriangle className="h-4 w-4" />
                 생년월일이 없어 자동 계산할 수 없는 학생 ({preview.missingBirthDate.length}명)
               </p>
               <p className="flex flex-wrap gap-1.5">
                 {preview.missingBirthDate.map((s) => (
-                  <Badge key={s.studentId} variant="outline" className="border-amber-300 text-amber-800 bg-amber-100/60">
+                  <Badge key={s.studentId} variant="outline" className="border-amber-300 text-amber-800 bg-amber-100/60 dark:border-amber-800 dark:text-amber-300 dark:bg-amber-950/60">
                     {s.name} ({s.department})
                   </Badge>
                 ))}
@@ -197,7 +197,7 @@ export default function PromotionPage() {
           )}
 
           {preview && preview.changes.length === 0 && preview.graduates.length === 0 ? (
-            <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4 text-sm text-emerald-800 flex items-center gap-2">
+            <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4 text-sm text-emerald-800 flex items-center gap-2 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" />
               현재 모든 학생의 학년/부서가 생년월일 기준과 일치합니다.
             </div>

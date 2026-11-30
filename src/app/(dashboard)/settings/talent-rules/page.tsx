@@ -63,7 +63,7 @@ export default function TalentRulesPage() {
   if (!isMaster) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-4">
-        <div className="bg-amber-50 text-amber-600 p-6 rounded-full">
+        <div className="bg-amber-50 text-amber-600 p-6 rounded-full dark:bg-amber-950/40 dark:text-amber-300">
           <ShieldAlert className="h-12 w-12" />
         </div>
         <h1 className="text-2xl font-bold">접근 권한이 없습니다</h1>

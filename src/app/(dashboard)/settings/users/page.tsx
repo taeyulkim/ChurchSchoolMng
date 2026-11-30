@@ -127,7 +127,7 @@ export default function UsersPage() {
       </div>
 
       {!isLoading && !isMaster && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
           <ShieldAlert className="h-5 w-5 shrink-0" />
           <p className="text-sm">승인 상태와 권한 변경은 마스터 관리자만 할 수 있습니다. 아래 목록은 조회만 가능합니다.</p>
         </div>
@@ -154,9 +154,9 @@ export default function UsersPage() {
                       <span className="font-bold text-lg">{profile.name}</span>
                       <Badge variant="secondary">{profile.department}</Badge>
                       {profile.status === 'pending' && <Badge variant="destructive" className="bg-orange-500">대기 중</Badge>}
-                      {profile.status === 'approved' && <Badge variant="outline" className="border-emerald-500 text-emerald-600 bg-emerald-50">승인됨</Badge>}
+                      {profile.status === 'approved' && <Badge variant="outline" className="border-emerald-500 text-emerald-600 bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:bg-emerald-950/40">승인됨</Badge>}
                       {profile.status === 'rejected' && <Badge variant="destructive">거절됨</Badge>}
-                      {profile.status === 'deactivated' && <Badge variant="secondary" className="bg-slate-200 text-slate-700">비활성화됨</Badge>}
+                      {profile.status === 'deactivated' && <Badge variant="secondary" className="bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">비활성화됨</Badge>}
                       {profile.role === 'admin' && <Badge className="bg-blue-600">최고 관리자</Badge>}
                     </div>
                     <span className="text-sm text-muted-foreground font-mono">{profile.id}</span>
@@ -174,7 +174,7 @@ export default function UsersPage() {
                       </Button>
                     </div>
                   ) : profile.status === 'approved' && profile.role !== 'admin' ? (
-                    <div className="flex flex-wrap items-center gap-4 bg-slate-50 p-3 rounded-lg border">
+                    <div className="flex flex-wrap items-center gap-4 bg-slate-50 p-3 rounded-lg border dark:bg-slate-950/40">
                       <div className="flex items-center space-x-2">
                         <Checkbox
                           id={`perm-att-${profile.id}`}

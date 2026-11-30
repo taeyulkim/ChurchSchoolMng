@@ -267,6 +267,20 @@ export default function StudentsPage() {
     }
   };
 
+  const handleExcelExport = () => {
+    const dataToExport = filteredStudents.map(s => ({
+      부서: s.department,
+      이름: s.name,
+      성별: s.gender === 'male' ? '남' : '여',
+      학교: s.school || '',
+      학년: s.grade || '',
+      학부모성함: s.parent_name || '',
+      학부모연락처: s.parent_contact || '',
+      누적달란트: s.total_talents || 0
+    }));
+    import('@/lib/export').then(m => m.downloadExcel(dataToExport, `${departmentFilter}_학생명부`));
+  };
+
   return (
     <div className="space-y-6">
       {/* 헤더 및 액션 영역 */}
@@ -276,44 +290,57 @@ export default function StudentsPage() {
           <p className="text-sm text-muted-foreground">교회학교 학생들을 등록하고 관리합니다.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Button onClick={() => {
-            const dataToExport = filteredStudents.map(s => ({
-              부서: s.department,
-              이름: s.name,
-              성별: s.gender === 'male' ? '남' : '여',
-              학교: s.school || '',
-              학년: s.grade || '',
-              학부모성함: s.parent_name || '',
-              학부모연락처: s.parent_contact || '',
-              누적달란트: s.total_talents || 0
-            }));
-            import('@/lib/export').then(m => m.downloadExcel(dataToExport, `${departmentFilter}_학생명부`));
-          }} variant="outline" className="w-full sm:w-auto shadow-sm">
+        {/* 휴대폰: 주 버튼(학생 등록) + 더보기 메뉴 / PC: 모든 버튼 */}
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-wrap">
+          <Button onClick={handleExcelExport} variant="outline" className="hidden sm:inline-flex shadow-sm">
             엑셀 다운로드
           </Button>
-          <Button onClick={() => setIsBulkUploadOpen(true)} variant="outline" className="w-full sm:w-auto shadow-sm">
+          <Button onClick={() => setIsBulkUploadOpen(true)} variant="outline" className="hidden sm:inline-flex shadow-sm">
             <Upload className="mr-2 h-4 w-4" />
             엑셀 일괄 업로드
           </Button>
-          <Button onClick={handleBulkDownload} variant="outline" disabled={isDownloadingZip || filteredStudents.length === 0} className="w-full sm:w-auto shadow-sm">
+          <Button onClick={handleBulkDownload} variant="outline" disabled={isDownloadingZip || filteredStudents.length === 0} className="hidden sm:inline-flex shadow-sm">
             {isDownloadingZip ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <IdCard className="mr-2 h-4 w-4" />}
             학생증 다운로드
           </Button>
-          <Button onClick={openInactiveDialog} variant="outline" className="w-full sm:w-auto shadow-sm">
+          <Button onClick={openInactiveDialog} variant="outline" className="hidden sm:inline-flex shadow-sm">
             <UserX className="mr-2 h-4 w-4" />
             비활성 학생
           </Button>
-          <Button onClick={() => setIsAddOpen(true)} className="w-full sm:w-auto shadow-sm">
+          <Button onClick={() => setIsAddOpen(true)} className="h-10 flex-1 sm:h-8 sm:flex-none shadow-sm">
             <Plus className="mr-2 h-4 w-4" />
             학생 등록
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="더보기"
+              className="sm:hidden inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-muted dark:border-input dark:bg-input/30"
+            >
+              {isDownloadingZip ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+              더보기
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleExcelExport}>엑셀 다운로드</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setIsBulkUploadOpen(true)}>
+                <Upload className="mr-2 h-4 w-4" />
+                엑셀 일괄 업로드
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleBulkDownload} disabled={isDownloadingZip || filteredStudents.length === 0}>
+                <IdCard className="mr-2 h-4 w-4" />
+                학생증 다운로드
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openInactiveDialog}>
+                <UserX className="mr-2 h-4 w-4" />
+                비활성 학생
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      {/* 필터 및 검색 바 */}
-      <div className="flex flex-col gap-3 sm:flex-row items-center justify-between bg-card p-2 rounded-xl border shadow-sm">
-        <div className="relative w-full sm:w-72">
+      {/* 필터 및 검색 바 (휴대폰에서도 한 줄) */}
+      <div className="flex items-center gap-2 justify-between bg-card p-2 rounded-xl border shadow-sm">
+        <div className="relative min-w-0 flex-1 sm:max-w-72">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="이름 또는 학교 검색..."
@@ -322,7 +349,7 @@ export default function StudentsPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar pb-2 sm:pb-0">
+        <div className="flex shrink-0 items-center gap-2">
           <Select value={departmentFilter} onValueChange={(val) => val && setDepartmentFilter(val)}>
             <SelectTrigger className="w-[120px] h-9">
               <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -410,7 +437,7 @@ export default function StudentsPage() {
                   <TableCell>
                     <Badge
                       variant="outline"
-                      className="text-emerald-600 border-emerald-200 bg-emerald-50"
+                      className="text-emerald-600 border-emerald-200 bg-emerald-50 dark:text-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40"
                     >
                       {student.total_talents?.toLocaleString()} 달란트
                     </Badge>
@@ -445,8 +472,22 @@ export default function StudentsPage() {
         {/* 모바일 카드 뷰 (sm 미만) */}
         <div className="grid grid-cols-1 sm:hidden divide-y">
           {filteredStudents.map((student) => (
-            <div key={student.id} className="p-4 flex items-center justify-between gap-3 active:bg-muted/50 transition-colors">
-              <div className="flex items-center gap-3">
+            <div
+              key={student.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`${student.name} 상세 보기`}
+              onClick={() => setDetailStudent(student)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setDetailStudent(student);
+                }
+              }}
+              className="p-4 flex items-center justify-between gap-3 cursor-pointer active:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <div className="flex min-w-0 items-center gap-3">
                 <AvatarCircle
                   name={student.name}
                   photoUrl={student.photo_path ? photoUrls[student.photo_path] : null}
@@ -466,29 +507,32 @@ export default function StudentsPage() {
               <div className="flex flex-col items-end gap-1">
                 <Badge
                   variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-4 text-emerald-600 border-emerald-200 bg-emerald-50 mb-1"
+                  className="text-[10px] px-1.5 py-0 h-4 text-emerald-600 border-emerald-200 bg-emerald-50 mb-1 dark:text-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40"
                 >
                   {student.total_talents?.toLocaleString()} 달란트
                 </Badge>
-                <div className="flex items-center gap-0.5">
+                {/* 카드 전체가 상세 보기 버튼이므로 아래 버튼 클릭은 카드로 전달하지 않습니다. */}
+                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 w-6 p-0"
+                    aria-label={`${student.name} QR 코드 보기`}
+                    className="h-10 w-10 p-0"
                     onClick={() => {
                       setQrStudent(student);
                       setIsQrOpen(true);
                     }}
                   >
-                    <QrCode className="h-4 w-4" />
+                    <QrCode className="h-5 w-5" />
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger
-                      className="inline-flex items-center justify-center whitespace-nowrap h-6 w-6 rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
+                      aria-label={`${student.name} 메뉴`}
+                      className="inline-flex items-center justify-center whitespace-nowrap h-10 w-10 rounded-md hover:bg-accent hover:text-accent-foreground transition-colors"
                     >
-                      <MoreHorizontal className="h-4 w-4" />
+                      <MoreHorizontal className="h-5 w-5" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenuItem onClick={() => setDetailStudent(student)}>상세 보기</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setEditStudent(student)}>정보 수정</DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive" onClick={() => setDeactivateTarget(student)}>비활성화</DropdownMenuItem>

@@ -322,7 +322,7 @@ export default function AttendancePage() {
                 
                 <div>
                   {isPresent ? (
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md dark:text-emerald-300 dark:bg-emerald-950/40">
                       <CheckCircle2 className="h-4 w-4" />
                       출석
                     </div>

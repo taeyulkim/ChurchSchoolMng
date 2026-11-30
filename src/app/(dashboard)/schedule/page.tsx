@@ -153,9 +153,9 @@ export default function SchedulePage() {
                   </Badge>
                   <Badge variant="outline" className={cn(
                     "text-xs bg-muted/50",
-                    event.type === 'special' && "border-rose-200 text-rose-700 bg-rose-50",
-                    event.type === 'meeting' && "border-indigo-200 text-indigo-700 bg-indigo-50",
-                    event.type === 'worship' && "border-emerald-200 text-emerald-700 bg-emerald-50",
+                    event.type === 'special' && "border-rose-200 text-rose-700 bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:bg-rose-950/40",
+                    event.type === 'meeting' && "border-indigo-200 text-indigo-700 bg-indigo-50 dark:border-indigo-900 dark:text-indigo-300 dark:bg-indigo-950/40",
+                    event.type === 'worship' && "border-emerald-200 text-emerald-700 bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300 dark:bg-emerald-950/40",
                     event.type === 'birthday' && "border-pink-200 text-pink-700 bg-pink-50",
                   )}>
                     {EVENT_TYPE_LABEL[event.type] ?? event.type}
@@ -215,9 +215,9 @@ export default function SchedulePage() {
                 </Badge>
                 <Badge variant="outline" className={cn(
                   "text-xs bg-muted/50",
-                  detailEvent.type === 'special' && "border-rose-200 text-rose-700 bg-rose-50",
-                  detailEvent.type === 'meeting' && "border-indigo-200 text-indigo-700 bg-indigo-50",
-                  detailEvent.type === 'worship' && "border-emerald-200 text-emerald-700 bg-emerald-50",
+                  detailEvent.type === 'special' && "border-rose-200 text-rose-700 bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:bg-rose-950/40",
+                  detailEvent.type === 'meeting' && "border-indigo-200 text-indigo-700 bg-indigo-50 dark:border-indigo-900 dark:text-indigo-300 dark:bg-indigo-950/40",
+                  detailEvent.type === 'worship' && "border-emerald-200 text-emerald-700 bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300 dark:bg-emerald-950/40",
                   detailEvent.type === 'birthday' && "border-pink-200 text-pink-700 bg-pink-50",
                 )}>
                   {EVENT_TYPE_LABEL[detailEvent.type] ?? detailEvent.type}
