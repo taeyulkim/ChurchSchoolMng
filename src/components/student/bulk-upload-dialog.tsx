@@ -1,5 +1,6 @@
 'use client';
 
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
@@ -13,7 +14,7 @@ import { Database } from '@/lib/supabase/database.types';
 type StudentInsert = Database['public']['Tables']['students']['Insert'];
 type Department = StudentInsert['department'];
 
-const DEPARTMENTS: Department[] = ['유아부', '유치부', '어린이부', '청소년부', '청년부'];
+const DEPARTMENTS: readonly Department[] = ACTIVE_DEPARTMENTS;
 
 interface UploadRow {
   [key: string]: string | number | Date | undefined;
@@ -105,7 +106,7 @@ export function BulkUploadDialog({ onSuccess }: BulkUploadDialogProps) {
   return (
     <div className="space-y-4 py-2">
       <p className="text-sm text-muted-foreground">
-        이름·성별·부서는 필수 항목입니다. 먼저 양식을 다운로드해 형식에 맞게 작성해주세요.
+        이름·성별·부서는 필수 항목입니다. 부서는 {ACTIVE_DEPARTMENTS.join(', ')} 중 하나로 적어주세요. 먼저 양식을 다운로드해 형식에 맞게 작성해주세요.
       </p>
 
       <Button variant="outline" className="w-full" onClick={handleDownloadTemplate}>

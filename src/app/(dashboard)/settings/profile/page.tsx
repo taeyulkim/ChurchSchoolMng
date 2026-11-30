@@ -1,5 +1,6 @@
 'use client';
 
+import { departmentOptions } from '@/lib/departments';
 import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -235,11 +236,9 @@ export default function ProfilePage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="유아부">유아부</SelectItem>
-                        <SelectItem value="유치부">유치부</SelectItem>
-                        <SelectItem value="어린이부">어린이부</SelectItem>
-                        <SelectItem value="청소년부">청소년부</SelectItem>
-                        <SelectItem value="청년부">청년부</SelectItem>
+                        {departmentOptions(field.value).map((dept) => (
+                          <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

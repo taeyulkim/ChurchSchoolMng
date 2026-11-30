@@ -27,11 +27,12 @@ import { grantTalentToMany } from '@/lib/actions/talent';
 import { Database } from '@/lib/supabase/database.types';
 import type { RuleCategory, TalentRule } from '@/lib/talent-categories';
 import { ChipButton } from '@/components/talent/talent-passbook-dialog';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 
 type StudentRow = Database['public']['Tables']['students']['Row'];
 type BulkItem = Exclude<RuleCategory, 'attendance'> | 'other';
 
-const DEPARTMENTS = ['전체', '유아부', '유치부', '어린이부', '청소년부', '청년부'];
+const DEPARTMENTS = ['전체', ...ACTIVE_DEPARTMENTS];
 
 interface TalentBulkGrantDialogProps {
   open: boolean;

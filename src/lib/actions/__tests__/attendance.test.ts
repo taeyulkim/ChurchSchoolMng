@@ -123,7 +123,8 @@ describe('Attendance Actions', () => {
 
     const result = await getTodayAttendanceByDepartment();
 
-    expect(result).toHaveLength(5);
+    // 유아부·청년부는 운영하지 않아 집계 대상에서 빠집니다.
+    expect(result.map((r) => r.department)).toEqual(['유치부', '어린이부', '청소년부']);
     expect(result.find((r: any) => r.department === '어린이부')).toEqual({
       department: '어린이부', total: 2, present: 1, rate: 50,
     });

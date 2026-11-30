@@ -11,7 +11,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { getStudentCount } from '@/lib/actions/student';
+import { getStudentCount, getNewStudentCountThisMonth } from '@/lib/actions/student';
 import { getTodayAttendanceByDepartment } from '@/lib/actions/attendance';
 import { getWeeklyTalentSum } from '@/lib/actions/talent';
 import { getScheduleItems } from '@/lib/actions/schedule';
@@ -45,6 +45,7 @@ const DEPARTMENT_CHART_COLOR: Record<string, string> = {
 export default async function DashboardPage() {
   const [
     studentCount,
+    newStudentsThisMonth,
     departmentAttendance,
     weeklyTalent,
     profileRes,
@@ -55,6 +56,7 @@ export default async function DashboardPage() {
     frequentAbsentees,
   ] = await Promise.all([
     getStudentCount(),
+    getNewStudentCountThisMonth(),
     getTodayAttendanceByDepartment(),
     getWeeklyTalentSum(),
     getCurrentProfile(),
@@ -77,6 +79,7 @@ export default async function DashboardPage() {
   const overallAttendanceRate = totalStudents > 0 ? Math.round((totalPresent / totalStudents) * 100) : 0;
 
   const myDepartment = profileRes.success ? profileRes.data?.department : null;
+  const myName = (profileRes.success && profileRes.data?.name?.trim()) || '';
   const scheduleRes = await getScheduleItems(myDepartment);
 
   // 서버가 UTC로 실행되어도(예: Vercel) 한국 날짜 기준 오늘/이번 달 경계를 사용합니다.
@@ -97,7 +100,7 @@ export default async function DashboardPage() {
       {/* 환영 메시지 */}
       <div className="space-y-1">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-          안녕하세요, <span className="text-gradient">관리자</span>님 👋
+          안녕하세요, <span className="text-gradient">{myName || '선생'}</span>님 👋
         </h1>
         <p className="text-muted-foreground text-sm sm:text-base">
           이번 주 교회학교 현황을 확인하세요.
@@ -115,13 +118,15 @@ export default async function DashboardPage() {
                 총 학생 수
               </p>
               <p className="text-3xl font-bold tracking-tight">{studentCount}</p>
-              <div className="flex items-center gap-1 text-xs">
-                <Badge variant="secondary" className="gap-0.5 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 border-0">
-                  <TrendingUp className="h-3 w-3" />
-                  +5
-                </Badge>
-                <span className="text-muted-foreground">이번 달</span>
-              </div>
+              {newStudentsThisMonth !== null && (
+                <div className="flex items-center gap-1 text-xs">
+                  <Badge variant="secondary" className="gap-0.5 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 border-0">
+                    <TrendingUp className="h-3 w-3" />
+                    +{newStudentsThisMonth}
+                  </Badge>
+                  <span className="text-muted-foreground">이번 달 신규 등록</span>
+                </div>
+              )}
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Users className="h-5 w-5" />
@@ -160,13 +165,13 @@ export default async function DashboardPage() {
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 달란트 발급
               </p>
-              <p className="text-3xl font-bold tracking-tight">{weeklyTalent.toLocaleString()}</p>
+              <p className="text-3xl font-bold tracking-tight">{weeklyTalent === null ? '-' : weeklyTalent.toLocaleString()}</p>
               <div className="flex items-center gap-1 text-xs">
                 <Badge variant="secondary" className="gap-0.5 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950 border-0">
                   <Coins className="h-3 w-3" />
-                  금주
+                  최근 7일
                 </Badge>
-                <span className="text-muted-foreground">총 발급량</span>
+                <span className="text-muted-foreground">{weeklyTalent === null ? '불러오지 못했습니다' : '총 발급량'}</span>
               </div>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
@@ -188,7 +193,7 @@ export default async function DashboardPage() {
             <ArrowUpRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {departmentAttendance.map((dept) => (
             <div key={dept.department} className="rounded-xl border p-4 space-y-2">
               <p className="text-sm font-medium">{dept.department}</p>
@@ -225,7 +230,7 @@ export default async function DashboardPage() {
               <p className="text-xs text-muted-foreground mt-0.5">해당 주에 출석 체크가 기록된 학생 대비 출석 비율. 어느 부서가 줄고 있는지 한눈에 비교할 수 있습니다.</p>
             </div>
           </div>
-          <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
             {departmentAttendanceTrend.map((dept) => (
               <div key={dept.department}>
                 <p className="text-xs font-medium mb-1 flex items-center gap-1.5">
@@ -298,7 +303,7 @@ export default async function DashboardPage() {
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">출석한 학생 1명당 부여된 달란트 (최근 8주)</p>
             </div>
-            <div className="p-5 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 pt-3 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
               {departmentTalentTrend.map((dept) => (
                 <div key={dept.department}>
                   <p className="text-xs font-medium mb-1 flex items-center gap-1.5">

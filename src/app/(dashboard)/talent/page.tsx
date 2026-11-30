@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { getStudents } from '@/lib/actions/student';
 import { getAttendanceByDate } from '@/lib/actions/attendance';
 import { getKstDateString } from '@/lib/date-kst';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { getTalentHistory, getTalentRules, resetAllTalents } from '@/lib/actions/talent';
 import { isMasterAdmin } from '@/lib/actions/user';
 import { Database } from '@/lib/supabase/database.types';
@@ -41,7 +42,7 @@ import { normalizeCategory } from '@/lib/talent-passbook';
 
 type StudentRow = Database['public']['Tables']['students']['Row'];
 
-const DEPARTMENTS = ['전체', '유아부', '유치부', '어린이부', '청소년부', '청년부'];
+const DEPARTMENTS = ['전체', ...ACTIVE_DEPARTMENTS];
 
 const QUARTERS = [
   { value: 'all', label: '전체' },

@@ -3,11 +3,12 @@
 import { createClient } from '@/lib/supabase/server';
 import { startOfWeek, endOfWeek, subWeeks, format } from 'date-fns';
 import { getKstNow } from '@/lib/date-kst';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { Database } from '@/lib/supabase/database.types';
 
 type Department = Database['public']['Tables']['students']['Row']['department'];
 
-const DEPARTMENTS: Department[] = ['유아부', '유치부', '어린이부', '청소년부', '청년부'];
+const DEPARTMENTS: readonly Department[] = ACTIVE_DEPARTMENTS;
 
 export interface WeeklyPoint {
   label: string;

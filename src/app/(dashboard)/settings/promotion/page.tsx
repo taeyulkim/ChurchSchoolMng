@@ -57,10 +57,11 @@ export default function PromotionPage() {
         return;
       }
       setIsConfirmOpen(false);
+      const graduatedText = res.data.deactivated > 0 ? `, 졸업 ${res.data.deactivated}명 비활성화` : '';
       if (res.data.failed > 0) {
-        toast.error(`${res.data.count}명 적용 완료, ${res.data.failed}명 처리 실패했습니다.`);
+        toast.error(`${res.data.count}명 갱신${graduatedText}, ${res.data.failed}명 처리 실패했습니다.`);
       } else {
-        toast.success(`${res.data.count}명의 학년/부서가 갱신되었습니다.`);
+        toast.success(`${res.data.count}명의 학년/부서가 갱신되었습니다${graduatedText}.`);
       }
       await loadPreview();
     } catch {
@@ -97,7 +98,7 @@ export default function PromotionPage() {
 
       <div className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground space-y-1">
         <p className="font-medium text-foreground">전환 기준 (그 해 기준 만 나이)</p>
-        <p>0~4세 유아부 · 5~6세 유치부 · 7~12세 어린이부(초1~초6) · 13~18세 청소년부(중1~고3) · 19세 이상 청년부</p>
+        <p>6세 이하 유치부 · 7~12세 어린이부(초1~초6) · 13~18세 청소년부(중1~고3) · 19세 이상 졸업(비활성화)</p>
       </div>
 
       {isLoading ? (
@@ -155,6 +156,29 @@ export default function PromotionPage() {
             </div>
           )}
 
+          {preview && preview.graduates.length > 0 && (
+            <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
+              <div className="p-5 border-b">
+                <p className="font-semibold">졸업으로 비활성화되는 학생</p>
+                <p className="text-sm text-muted-foreground">
+                  {preview.graduates.length}명 (만 19세 이상 · 기록은 남고 &apos;비활성 학생&apos;에서 되살릴 수 있습니다)
+                </p>
+              </div>
+              <div className="divide-y max-h-60 overflow-y-auto">
+                {preview.graduates.map((g) => (
+                  <div key={g.studentId} className="p-4 flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium">{g.name}</span>
+                    <div className="flex items-center gap-2 text-muted-foreground shrink-0">
+                      <Badge variant="outline">{g.department}{g.grade ? ` ${g.grade}` : ''}</Badge>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      <Badge variant="secondary" className="bg-muted text-muted-foreground border-0">비활성화 (만 {g.age}세)</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {preview && preview.missingBirthDate.length > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 space-y-2">
               <p className="font-medium flex items-center gap-1.5">
@@ -172,7 +196,7 @@ export default function PromotionPage() {
             </div>
           )}
 
-          {preview && preview.changes.length === 0 ? (
+          {preview && preview.changes.length === 0 && preview.graduates.length === 0 ? (
             <div className="rounded-xl border bg-emerald-50 border-emerald-200 p-4 text-sm text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
               현재 모든 학생의 학년/부서가 생년월일 기준과 일치합니다.
@@ -181,7 +205,7 @@ export default function PromotionPage() {
             <div className="flex justify-end">
               <Button onClick={() => setIsConfirmOpen(true)} disabled={isLoading}>
                 <GraduationCap className="mr-2 h-4 w-4" />
-                진급 적용하기 ({preview?.changes.length ?? 0}명)
+                진급 적용하기 ({(preview?.changes.length ?? 0) + (preview?.graduates.length ?? 0)}명)
               </Button>
             </div>
           )}
@@ -193,7 +217,7 @@ export default function PromotionPage() {
           <DialogHeader>
             <DialogTitle>학년/부서 진급 적용</DialogTitle>
             <DialogDescription>
-              총 {preview?.changes.length ?? 0}명의 학년/부서 정보가 갱신됩니다. 생년월일 기준으로 다시 계산되므로,
+              총 {preview?.changes.length ?? 0}명의 학년/부서 정보가 갱신되고, 만 19세 이상 {preview?.graduates.length ?? 0}명은 비활성화됩니다. 생년월일 기준으로 다시 계산되므로,
               수동으로 특별히 조정해둔 학생이 있다면 적용 전에 다시 한번 확인해주세요. 이 작업은 되돌릴 수 없습니다.
             </DialogDescription>
           </DialogHeader>

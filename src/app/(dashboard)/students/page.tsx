@@ -5,6 +5,7 @@ import { Plus, Search, Filter, MoreHorizontal, Loader2, QrCode, IdCard, Upload, 
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { renderStudentIdCard } from '@/lib/student-id-card';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -329,11 +330,9 @@ export default function StudentsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="전체">전체 부서</SelectItem>
-              <SelectItem value="유아부">유아부</SelectItem>
-              <SelectItem value="유치부">유치부</SelectItem>
-              <SelectItem value="어린이부">어린이부</SelectItem>
-              <SelectItem value="청소년부">청소년부</SelectItem>
-              <SelectItem value="청년부">청년부</SelectItem>
+              {ACTIVE_DEPARTMENTS.map((dept) => (
+                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { departmentOptions } from '@/lib/departments';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -112,11 +113,9 @@ export function ItemForm({ initialData, onSuccess, onCancel }: ItemFormProps) {
             <SelectValue placeholder="부서 선택" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="유아부">유아부</SelectItem>
-            <SelectItem value="유치부">유치부</SelectItem>
-            <SelectItem value="어린이부">어린이부</SelectItem>
-            <SelectItem value="청소년부">청소년부</SelectItem>
-            <SelectItem value="청년부">청년부</SelectItem>
+            {departmentOptions(initialData?.department).map((dept) => (
+              <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {errors.department && <p className="text-xs text-destructive">{errors.department.message}</p>}

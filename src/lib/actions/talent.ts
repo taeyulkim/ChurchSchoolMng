@@ -532,9 +532,10 @@ export async function correctTalentTransaction(transactionId: number): Promise<A
   }
 }
 
-export async function getWeeklyTalentSum(): Promise<number> {
+/** 최근 7일간 부여한 달란트 합계. 조회에 실패하면 null을 돌려줍니다 (가짜 숫자를 보여주지 않기 위함). */
+export async function getWeeklyTalentSum(): Promise<number | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return MOCK_TRANSACTIONS.filter(t => t.type === 'grant').reduce((sum, t) => sum + t.amount, 0) || 2450;
+    return MOCK_TRANSACTIONS.filter(t => t.type === 'grant').reduce((sum, t) => sum + t.amount, 0);
   }
 
   try {
@@ -550,12 +551,12 @@ export async function getWeeklyTalentSum(): Promise<number> {
 
     if (error) {
       console.error(error);
-      return 2450;
+      return null;
     }
 
     return (data as any[]).reduce((sum, row) => sum + row.amount, 0);
   } catch (error) {
     console.error(error);
-    return 2450;
+    return null;
   }
 }

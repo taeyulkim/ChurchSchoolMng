@@ -7,6 +7,7 @@ import { handleSupabaseError } from './utils';
 import { Database } from '@/lib/supabase/database.types';
 import { getKstDateString } from '@/lib/date-kst';
 import { DEFAULT_TALENT_RULES } from '@/lib/talent-categories';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 
 type AttendanceRow = Database['public']['Tables']['attendance']['Row'];
 type StudentDepartment = Database['public']['Tables']['students']['Row']['department'];
@@ -18,7 +19,7 @@ export interface DepartmentAttendance {
   rate: number;
 }
 
-const DEPARTMENTS: StudentDepartment[] = ['유아부', '유치부', '어린이부', '청소년부', '청년부'];
+const DEPARTMENTS: readonly StudentDepartment[] = ACTIVE_DEPARTMENTS;
 
 const MOCK_ATTENDANCE: AttendanceRow[] = [];
 

@@ -6,6 +6,7 @@ import { ActionResponse } from './types';
 import { handleSupabaseError } from './utils';
 import { isMasterAdmin } from './user';
 import { Database } from '@/lib/supabase/database.types';
+import { getKstMonthStartIso } from '@/lib/date-kst';
 
 type StudentRow = Database['public']['Tables']['students']['Row'];
 type StudentInsert = Database['public']['Tables']['students']['Insert'];
@@ -492,6 +493,24 @@ export async function getStudentPhotoUrls(paths: string[]): Promise<ActionRespon
     return { success: true, data: urlMap };
   } catch (err) {
     return handleSupabaseError(err);
+  }
+}
+
+/** 이번 달(한국 날짜 기준)에 새로 등록된 활성 학생 수. 조회에 실패하면 null을 돌려줍니다. */
+export async function getNewStudentCountThisMonth(): Promise<number | null> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return 0;
+
+  try {
+    const supabase = await createClient();
+    const { count, error } = await supabase
+      .from('students')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .gte('created_at', getKstMonthStartIso());
+    if (error) return null;
+    return count ?? 0;
+  } catch {
+    return null;
   }
 }
 

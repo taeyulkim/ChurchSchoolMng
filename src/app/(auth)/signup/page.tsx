@@ -1,5 +1,6 @@
 'use client';
 
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Mail, Lock, User, ShieldCheck } from 'lucide-react';
@@ -106,11 +107,9 @@ export default function SignUpPage() {
                 <SelectValue placeholder="부서를 선택하세요" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="유아부">유아부</SelectItem>
-                <SelectItem value="유치부">유치부</SelectItem>
-                <SelectItem value="어린이부">어린이부</SelectItem>
-                <SelectItem value="청소년부">청소년부</SelectItem>
-                <SelectItem value="청년부">청년부</SelectItem>
+                {ACTIVE_DEPARTMENTS.map((dept) => (
+                  <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

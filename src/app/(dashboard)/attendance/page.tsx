@@ -6,6 +6,7 @@ import { ko } from 'date-fns/locale';
 import { CalendarIcon, Save, Loader2, CheckCircle2, QrCode, Coins } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -37,11 +38,15 @@ import { Database } from '@/lib/supabase/database.types';
 
 type StudentRow = Database['public']['Tables']['students']['Row'];
 
+const UNSAVED_MESSAGE = '저장하지 않은 출석 체크가 있습니다. 이동하면 체크한 내용이 사라집니다. 계속할까요?';
+
 export default function AttendancePage() {
   const [date, setDate] = useState<Date>(new Date());
   const [department, setDepartment] = useState('어린이부');
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [attendance, setAttendance] = useState<Record<number, boolean>>({});
+  /** 서버에 저장된 출석 상태. 화면의 체크와 비교해 "저장 안 된 변경"을 계산합니다. */
+  const [saved, setSaved] = useState<Record<number, boolean>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isQrOpen, setIsQrOpen] = useState(false);
@@ -65,6 +70,7 @@ export default function AttendancePage() {
         attMap[record.student_id] = record.is_present;
       });
       setAttendance(attMap);
+      setSaved(attMap);
     }
     
     setIsLoading(false);
@@ -75,6 +81,40 @@ export default function AttendancePage() {
   }, [date]);
 
   const filteredList = students.filter(s => s.department === department);
+  const presentCount = filteredList.filter(s => attendance[s.id]).length;
+  const unsavedCount = students.filter(s => !!attendance[s.id] !== !!saved[s.id]).length;
+  const isDirty = unsavedCount > 0;
+
+  // 저장하지 않은 체크가 있으면 새로고침/창 닫기 전에 브라우저 경고를 띄웁니다.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  // 다른 메뉴(하단 탭·사이드바 등 링크)로 이동할 때도 확인합니다.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onClickCapture = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === '_blank') return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      if (!window.confirm(UNSAVED_MESSAGE)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('click', onClickCapture, true);
+    return () => document.removeEventListener('click', onClickCapture, true);
+  }, [isDirty]);
+
+  const confirmDiscard = () => !isDirty || window.confirm(UNSAVED_MESSAGE);
 
   const handleToggle = (studentId: number) => {
     setAttendance(prev => ({
@@ -99,8 +139,12 @@ export default function AttendancePage() {
         return;
       }
       
-      const presentCount = Object.values(attendance).filter(Boolean).length;
-      toast.success(`${format(date, 'M월 d일')} 출석이 저장되었습니다. (출석: ${presentCount}명)`);
+      setSaved(prev => {
+        const next = { ...prev };
+        records.forEach(r => { next[r.student_id] = r.is_present; });
+        return next;
+      });
+      toast.success(`${format(date, 'M월 d일')} ${department} 출석이 저장되었습니다. (출석: ${presentCount}명 / ${filteredList.length}명)`);
     } catch (error) {
       console.error(error);
       toast.error('출석 저장 중 오류가 발생했습니다.');
@@ -170,10 +214,6 @@ export default function AttendancePage() {
             {isGrantingTalent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Coins className="mr-2 h-4 w-4" />}
             달란트 일괄 부여
           </Button>
-          <Button onClick={handleSave} disabled={isSaving} className="flex-auto sm:flex-none shadow-sm">
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            출석 저장
-          </Button>
         </div>
       </div>
 
@@ -198,7 +238,7 @@ export default function AttendancePage() {
               <Calendar
                 mode="single"
                 selected={date}
-                onSelect={(d) => d && setDate(d)}
+                onSelect={(d) => d && confirmDiscard() && setDate(d)}
                 locale={ko}
               />
             </PopoverContent>
@@ -207,16 +247,21 @@ export default function AttendancePage() {
         
         <div className="space-y-1.5 flex-1">
           <label className="text-xs font-medium text-muted-foreground">부서</label>
-          <Select value={department} onValueChange={(val) => val && setDepartment(val)}>
+          <Select
+            value={department}
+            onValueChange={(val) => {
+              if (!val || val === department || !confirmDiscard()) return;
+              setAttendance(saved);
+              setDepartment(val);
+            }}
+          >
             <SelectTrigger>
               <SelectValue placeholder="부서 선택" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="유아부">유아부</SelectItem>
-              <SelectItem value="유치부">유치부</SelectItem>
-              <SelectItem value="어린이부">어린이부</SelectItem>
-              <SelectItem value="청소년부">청소년부</SelectItem>
-              <SelectItem value="청년부">청년부</SelectItem>
+              {ACTIVE_DEPARTMENTS.map((dept) => (
+                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -238,7 +283,7 @@ export default function AttendancePage() {
             </label>
           </div>
           <div className="text-sm text-muted-foreground">
-            총 <span className="font-semibold text-foreground">{filteredList.length}</span>명
+            출석 <span className="font-semibold text-foreground">{presentCount}</span> / 총 <span className="font-semibold text-foreground">{filteredList.length}</span>명
           </div>
         </div>
 
@@ -293,6 +338,33 @@ export default function AttendancePage() {
         </div>
       </div>
 
+      {/* 고정 저장 바에 목록 끝이 가려지지 않도록 하는 여백 */}
+      <div aria-hidden className="h-20" />
+
+      {/* 하단 고정 저장 바: 모바일은 하단 탭 바로 위, PC는 오른쪽 아래 */}
+      <div
+        role="region"
+        aria-label="출석 저장"
+        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-40 border-t bg-background/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:inset-x-auto lg:bottom-6 lg:right-8 lg:rounded-2xl lg:border lg:px-5"
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 lg:gap-6">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold tabular-nums">
+              {department} 출석 {presentCount} / {filteredList.length}명
+            </p>
+            {isDirty ? (
+              <p className="text-xs font-medium text-amber-600 dark:text-amber-400">저장 안 된 변경 {unsavedCount}건</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">저장된 상태입니다</p>
+            )}
+          </div>
+          <Button onClick={handleSave} disabled={isSaving || isLoading} className="h-11 shrink-0 px-5 shadow-sm">
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            출석 저장
+          </Button>
+        </div>
+      </div>
+
       {/* QR 출석 체크 다이얼로그 */}
       <Dialog open={isQrOpen} onOpenChange={setIsQrOpen}>
         <DialogContent className="sm:max-w-[420px]">
@@ -305,7 +377,10 @@ export default function AttendancePage() {
           {isQrOpen && (
             <AttendanceQrScanDialog
               attendanceDate={format(date, 'yyyy-MM-dd')}
-              onChecked={(studentId) => setAttendance(prev => ({ ...prev, [studentId]: true }))}
+              onChecked={(studentId) => {
+                setAttendance(prev => ({ ...prev, [studentId]: true }));
+                setSaved(prev => ({ ...prev, [studentId]: true }));
+              }}
             />
           )}
         </DialogContent>

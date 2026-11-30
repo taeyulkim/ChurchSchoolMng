@@ -1,5 +1,6 @@
 'use client';
 
+import { departmentOptions, type Department } from '@/lib/departments';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,7 +32,6 @@ import { Database } from '@/lib/supabase/database.types';
 
 type EventRow = Database['public']['Tables']['events']['Row'];
 
-const DEPARTMENTS = ['유아부', '유치부', '어린이부', '청소년부', '청년부'] as const;
 const COMMON_DEPARTMENT = '공통';
 
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm 형식으로 입력해주세요.');
@@ -111,7 +111,7 @@ export function EventForm({ event, onSuccess, onCancel }: EventFormProps) {
         end_date: data.end_time ? combineDateAndTime(data.event_date, data.end_time).toISOString() : null,
         location: data.location || null,
         type: data.type,
-        department: data.department === COMMON_DEPARTMENT ? null : data.department as typeof DEPARTMENTS[number],
+        department: data.department === COMMON_DEPARTMENT ? null : data.department as Department,
       };
 
       const res = isEditMode
@@ -209,7 +209,7 @@ export function EventForm({ event, onSuccess, onCancel }: EventFormProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={COMMON_DEPARTMENT}>공통 (전체 부서)</SelectItem>
-            {DEPARTMENTS.map((dept) => (
+            {departmentOptions(event?.department).map((dept) => (
               <SelectItem key={dept} value={dept}>{dept}</SelectItem>
             ))}
           </SelectContent>
