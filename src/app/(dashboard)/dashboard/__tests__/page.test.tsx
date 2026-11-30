@@ -24,7 +24,7 @@ vi.mock('@/lib/actions/user', () => ({ getCurrentProfile: () => getCurrentProfil
 vi.mock('@/lib/actions/activity', () => ({ getRecentActivities: vi.fn().mockResolvedValue([]) }));
 vi.mock('@/lib/actions/analytics', () => ({
   getDepartmentAttendanceRateTrend: vi.fn().mockResolvedValue([]),
-  getTopTalentStudents: vi.fn().mockResolvedValue([]),
+  getTalentRanking: vi.fn().mockResolvedValue([]),
   getDepartmentTalentPerAttendeeTrend: vi.fn().mockResolvedValue([]),
   getFrequentAbsentees: vi.fn().mockResolvedValue([]),
 }));

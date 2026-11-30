@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   LineChart,
   BarChart3,
-  UserX,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getStudentCount, getNewStudentCountThisMonth } from '@/lib/actions/student';
@@ -19,12 +18,14 @@ import { getCurrentProfile } from '@/lib/actions/user';
 import { getRecentActivities } from '@/lib/actions/activity';
 import {
   getDepartmentAttendanceRateTrend,
-  getTopTalentStudents,
+  getTalentRanking,
   getDepartmentTalentPerAttendeeTrend,
   getFrequentAbsentees,
 } from '@/lib/actions/analytics';
 import { TrendChart } from '@/components/charts/trend-chart';
 import { TalentRankingCard } from '@/components/dashboard/talent-ranking-card';
+import { AbsenteeCard } from '@/components/dashboard/absentee-card';
+import { isFeatureDisabled } from '@/lib/feature-flags';
 import { format, parseISO, formatDistanceToNow, endOfMonth, startOfDay, endOfDay, addDays, isSameDay } from 'date-fns';
 import { TodayCard } from '@/components/dashboard/today-card';
 import { ko } from 'date-fns/locale';
@@ -52,7 +53,7 @@ export default async function DashboardPage() {
     profileRes,
     recentActivities,
     departmentAttendanceTrend,
-    allTalentStudents,
+    talentRanking,
     departmentTalentTrend,
     frequentAbsentees,
   ] = await Promise.all([
@@ -63,16 +64,14 @@ export default async function DashboardPage() {
     getCurrentProfile(),
     getRecentActivities(),
     getDepartmentAttendanceRateTrend(8),
-    getTopTalentStudents(),
+    getTalentRanking(),
     getDepartmentTalentPerAttendeeTrend(8),
-    getFrequentAbsentees(4, 2),
+    getFrequentAbsentees(),
   ]);
-
-  const topTalentStudents = allTalentStudents.slice(0, 8);
 
   const departmentTrendMax = Math.max(
     1,
-    ...departmentTalentTrend.flatMap((d) => d.points.map((p) => p.value))
+    ...departmentTalentTrend.flatMap((d) => d.points.map((p) => p.value ?? 0))
   );
 
   const totalStudents = departmentAttendance.reduce((sum, d) => sum + d.total, 0);
@@ -258,7 +257,7 @@ export default async function DashboardPage() {
                 <LineChart className="h-4 w-4 text-primary" />
                 부서별 출석률 추이 (최근 8주)
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">해당 주에 출석 체크가 기록된 학생 대비 출석 비율. 어느 부서가 줄고 있는지 한눈에 비교할 수 있습니다.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">해당 주에 출석 체크가 기록된 학생 대비 출석 비율. 출석 체크를 하지 않은 주는 선이 끊겨 보입니다.</p>
             </div>
           </div>
           <div className="px-5 pb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -282,48 +281,11 @@ export default async function DashboardPage() {
         </div>
 
         {/* 출석이 뜸해진 학생 */}
-        <div className="rounded-2xl border bg-card shadow-sm">
-          <div className="p-5 pb-2">
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <UserX className="h-4 w-4 text-destructive" />
-              출석이 뜸해진 학생
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">최근 4주 중 출석 기록이 있는 주 가운데 2주 이상 결석한 학생 (심방/연락 대상 확인용)</p>
-          </div>
-          <div className="px-5 pb-5">
-            {frequentAbsentees.length > 0 ? (
-              <div className="divide-y">
-                {frequentAbsentees.map((s) => (
-                  <div key={s.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium truncate">{s.name}</span>
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 bg-primary/10 text-primary border-0 shrink-0">
-                          {s.department}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {s.lastPresentLabel ? `마지막 출석: ${s.lastPresentLabel} 주` : '최근 4주간 출석 없음'}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="shrink-0 text-destructive border-destructive/30 bg-destructive/5">
-                      {s.recordedWeeks}주 중 {s.absentWeeks}주 결석
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground py-6 text-center">해당하는 학생이 없습니다.</p>
-            )}
-          </div>
-        </div>
+        <AbsenteeCard students={frequentAbsentees} counselingEnabled={!isFeatureDisabled('counseling')} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           {/* 학생별 달란트 획득 순위 */}
-          <TalentRankingCard
-            topItems={topTalentStudents.map((s) => ({ label: s.name, sublabel: s.department, value: s.total_talents }))}
-            allItems={allTalentStudents.map((s) => ({ label: s.name, sublabel: s.department, value: s.total_talents }))}
-          />
+          <TalentRankingCard students={talentRanking} />
 
           {/* 부서별 출석인원당 달란트 추이 */}
           <div className="rounded-2xl border bg-card shadow-sm">
@@ -332,7 +294,7 @@ export default async function DashboardPage() {
                 <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 부서별 출석인원당 달란트 추이
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">출석한 학생 1명당 부여된 달란트 (최근 8주)</p>
+              <p className="text-xs text-muted-foreground mt-0.5">출석한 학생 1명당 부여된 달란트 (최근 8주, 정정한 달란트는 뺍니다)</p>
             </div>
             <div className="p-5 pt-3 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-4">
               {departmentTalentTrend.map((dept) => (

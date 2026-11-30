@@ -4,7 +4,8 @@ import { useId, useState, type MouseEvent, type TouchEvent } from 'react';
 
 export interface TrendPoint {
   label: string;
-  value: number;
+  /** 기록이 없는 구간은 null - 0으로 그리지 않고 선을 끊습니다 */
+  value: number | null;
 }
 
 interface TrendChartProps {
@@ -37,6 +38,22 @@ function formatValue(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
+/** 값이 있는 점끼리 이어진 구간(인덱스 목록)으로 나눕니다. */
+function splitSegments(data: TrendPoint[]): number[][] {
+  const segments: number[][] = [];
+  let current: number[] = [];
+  data.forEach((d, i) => {
+    if (d.value === null) {
+      if (current.length) segments.push(current);
+      current = [];
+    } else {
+      current.push(i);
+    }
+  });
+  if (current.length) segments.push(current);
+  return segments;
+}
+
 /**
  * 가벼운 SVG 라인/영역 차트.
  * - Y축 눈금(0/중간/최고)을 왼쪽에, 마지막 값 뱃지를 그래프 위에 항상 표시해
@@ -45,12 +62,14 @@ function formatValue(v: number): string {
  *   눌리거나 늘어나지 않습니다.
  * - 마우스 호버와 터치 모두 크로스헤어 + 툴팁을 지원합니다.
  * - compact=true면 미니 스파크라인으로 렌더링합니다 (부서별 소형 차트용).
+ * - 값이 null인 주(기록 없음)는 0으로 그리지 않고 선을 끊습니다.
  */
 export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', area = false, compact = false }: TrendChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const gradId = useId();
 
-  const rawMax = yMax ?? Math.max(1, ...data.map((d) => d.value));
+  const values = data.map((d) => d.value).filter((v): v is number => v !== null);
+  const rawMax = yMax ?? Math.max(1, ...values);
   const axisMax = valueSuffix === '%' ? 100 : niceMax(rawMax);
 
   const padTop = compact ? 10 : 16;
@@ -63,8 +82,13 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
   const yFor = (v: number) => padTop + plotH - (Math.min(v, axisMax) / axisMax) * plotH;
   const xPct = (i: number) => (xFor(i) / VB_W) * 100;
 
-  const pathD = data.map((d, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)} ${yFor(d.value)}`).join(' ');
-  const areaD = `${pathD} L ${xFor(data.length - 1)} ${padTop + plotH} L ${xFor(0)} ${padTop + plotH} Z`;
+  const segments = splitSegments(data);
+  const segmentPath = (seg: number[]) =>
+    seg.map((i, j) => `${j === 0 ? 'M' : 'L'} ${xFor(i)} ${yFor(data[i].value as number)}`).join(' ');
+  const pathD = segments.map(segmentPath).join(' ');
+  const areaD = segments
+    .map((seg) => `${segmentPath(seg)} L ${xFor(seg[seg.length - 1])} ${padTop + plotH} L ${xFor(seg[0])} ${padTop + plotH} Z`)
+    .join(' ');
 
   const updateFromClientX = (clientX: number, rect: DOMRect) => {
     const frac = (clientX - rect.left) / rect.width;
@@ -85,11 +109,13 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
   const hovered = hoverIdx !== null ? data[hoverIdx] : null;
   const dotSize = compact ? 3 : 4.4;
 
-  const lastIdx = data.length - 1;
-  const lastPoint = data[lastIdx];
-  const showLatestBadge = lastPoint !== undefined && hoverIdx === null;
-  const badgeText = lastPoint ? `${formatValue(lastPoint.value)}${valueSuffix}` : '';
-  const badgeTopPct = lastPoint ? (yFor(lastPoint.value) / height) * 100 : 0;
+  // 최신 값 뱃지는 값이 있는 마지막 점에 붙입니다.
+  let lastIdx = data.length - 1;
+  while (lastIdx >= 0 && data[lastIdx].value === null) lastIdx -= 1;
+  const lastValue = lastIdx >= 0 ? data[lastIdx].value : null;
+  const showLatestBadge = lastValue !== null && hoverIdx === null;
+  const badgeText = lastValue !== null ? `${formatValue(lastValue)}${valueSuffix}` : '';
+  const badgeTopPct = lastValue !== null ? (yFor(lastValue) / height) * 100 : 0;
 
   // 표시 순서: 위쪽(최고값)부터 아래쪽(0)까지 - flex column과 순서를 맞춥니다.
   const gridValuesTopDown = compact ? [axisMax] : [axisMax, axisMax / 2, 0];
@@ -112,7 +138,7 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
 
       <div className="relative min-w-0 flex-1 select-none">
         <svg viewBox={`0 0 ${VB_W} ${height}`} width="100%" height={height} preserveAspectRatio="none" className="absolute inset-0 overflow-visible">
-          {area && (
+          {area && segments.length > 0 && (
             <>
               <defs>
                 <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -148,7 +174,7 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
             vectorEffect="non-scaling-stroke"
           />
 
-          {data.map((d, i) => (
+          {data.map((d, i) => d.value === null ? null : (
             <rect
               key={i}
               x={xFor(i) - dotSize / 2}
@@ -192,7 +218,7 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
         </svg>
 
         {/* 마지막(최신) 값 뱃지 - 상호작용 없이도 현재 값을 보여줍니다 */}
-        {showLatestBadge && lastPoint && (
+        {showLatestBadge && (
           <span
             className="pointer-events-none absolute -translate-x-full -translate-y-full whitespace-nowrap rounded-full px-1.5 py-0.5 font-bold text-white"
             style={{
@@ -205,6 +231,12 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
             }}
           >
             {badgeText}
+          </span>
+        )}
+
+        {values.length === 0 && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
+            기록 없음
           </span>
         )}
 
@@ -233,8 +265,7 @@ export function TrendChart({ data, color, height = 160, yMax, valueSuffix = '', 
           >
             <span className="font-medium">{hovered.label}</span>
             <span className="ml-1 text-muted-foreground">
-              {formatValue(hovered.value)}
-              {valueSuffix}
+              {hovered.value === null ? '기록 없음' : `${formatValue(hovered.value)}${valueSuffix}`}
             </span>
           </div>
         )}

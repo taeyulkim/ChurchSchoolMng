@@ -12,6 +12,7 @@ import {
   type RuleCategory,
   type TalentRule,
 } from '@/lib/talent-categories';
+import { netGrantedAmount } from '@/lib/talent-passbook';
 
 type TalentTransactionRow = Database['public']['Tables']['talent_transactions']['Row'];
 
@@ -543,10 +544,11 @@ export async function getWeeklyTalentSum(): Promise<number | null> {
     const oneWeekAgo = new Date();
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
+    // 부여 건과, 부여를 정정한 차감 건(corrects_id 있음)을 함께 가져와 정정분을 뺍니다.
     const { data, error } = await supabase
       .from('talent_transactions')
-      .select('amount')
-      .eq('type', 'grant')
+      .select('amount, type, corrects_id')
+      .or('type.eq.grant,corrects_id.not.is.null')
       .gte('created_at', oneWeekAgo.toISOString());
 
     if (error) {
@@ -554,7 +556,7 @@ export async function getWeeklyTalentSum(): Promise<number | null> {
       return null;
     }
 
-    return (data as any[]).reduce((sum, row) => sum + row.amount, 0);
+    return netGrantedAmount(data as Pick<TalentTransactionRow, 'amount' | 'type' | 'corrects_id'>[]);
   } catch (error) {
     console.error(error);
     return null;

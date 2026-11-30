@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPassbook, canCorrect, normalizeCategory, type PassbookEntry } from '../talent-passbook';
+import { buildPassbook, canCorrect, normalizeCategory, netGrantedAmount, type PassbookEntry } from '../talent-passbook';
 
 function entry(partial: Partial<PassbookEntry> & Pick<PassbookEntry, 'id' | 'created_at'>): PassbookEntry {
   return {
@@ -72,5 +72,18 @@ describe('talent-passbook', () => {
     // UTC 7/6 15:30 = KST 7/7 00:30
     const book = buildPassbook([entry({ id: 1, created_at: '2026-07-06T15:30:00Z' })]);
     expect(book.rows[0].date).toBe('2026-07-07');
+  });
+});
+
+describe('netGrantedAmount', () => {
+  it('P-07: 부여 합계에서 정정분은 빼고, 일반 사용(차감)은 빼지 않는다', () => {
+    expect(
+      netGrantedAmount([
+        { amount: 2, type: 'grant', corrects_id: null },
+        { amount: 5, type: 'grant', corrects_id: null },
+        { amount: 2, type: 'deduct', corrects_id: 1 }, // 정정
+        { amount: 10, type: 'deduct', corrects_id: null }, // 사용
+      ])
+    ).toBe(5);
   });
 });

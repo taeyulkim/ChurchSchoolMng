@@ -83,3 +83,15 @@ export function buildPassbook(entries: PassbookEntry[]): Passbook {
 export function canCorrect(entry: PassbookEntry, correctedIds: Set<number>): boolean {
   return entry.type === 'grant' && entry.corrects_id == null && !correctedIds.has(entry.id);
 }
+
+/**
+ * 부여한 달란트 합계에서 정정(부여를 취소한 차감)분을 뺀 값.
+ * 사용(일반 차감)은 '부여'가 아니므로 빼지 않습니다.
+ */
+export function netGrantedAmount(rows: { amount: number; type: 'grant' | 'deduct'; corrects_id: number | null }[]): number {
+  return rows.reduce((sum, row) => {
+    if (row.type === 'grant' && row.corrects_id == null) return sum + row.amount;
+    if (row.type === 'deduct' && row.corrects_id != null) return sum - row.amount;
+    return sum;
+  }, 0);
+}
