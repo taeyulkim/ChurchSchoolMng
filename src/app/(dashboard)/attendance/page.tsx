@@ -123,7 +123,8 @@ export default function AttendancePage() {
     }));
   };
 
-  const handleSave = async () => {
+  /** 지금 부서의 출석을 저장합니다. 성공하면 true. quiet이면 성공 안내를 띄우지 않습니다. */
+  const saveCurrentDepartment = async ({ quiet = false } = {}): Promise<boolean> => {
     setIsSaving(true);
     try {
       const records = filteredList.map(student => ({
@@ -131,31 +132,55 @@ export default function AttendancePage() {
         attendance_date: format(date, 'yyyy-MM-dd'),
         is_present: attendance[student.id] || false
       }));
-      
+
       const res = await upsertAttendance(records);
-      
+
       if (!res.success) {
         toast.error('출석 저장 중 오류가 발생했습니다.');
-        return;
+        return false;
       }
-      
+
       setSaved(prev => {
         const next = { ...prev };
         records.forEach(r => { next[r.student_id] = r.is_present; });
         return next;
       });
-      toast.success(`${format(date, 'M월 d일')} ${department} 출석이 저장되었습니다. (출석: ${presentCount}명 / ${filteredList.length}명)`);
+      if (!quiet) {
+        toast.success(`${format(date, 'M월 d일')} ${department} 출석이 저장되었습니다. (출석: ${presentCount}명 / ${filteredList.length}명)`);
+      }
+      return true;
     } catch (error) {
       console.error(error);
       toast.error('출석 저장 중 오류가 발생했습니다.');
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
+  const handleSave = () => {
+    void saveCurrentDepartment();
+  };
+
   const handleGrantTalent = async () => {
+    // 달란트는 서버에 저장된 출석 기준으로 부여되므로, 저장 안 된 체크가 있으면 먼저 저장합니다.
+    const savedFirst = isDirty;
+    if (isDirty) {
+      const ok = window.confirm(
+        `저장하지 않은 출석 체크가 ${unsavedCount}건 있습니다.\n출석을 먼저 저장한 뒤 달란트를 부여할까요?`
+      );
+      if (!ok) return;
+    }
+
+    if (presentCount === 0) {
+      toast.info(`${department}에 출석으로 체크된 학생이 없습니다.`);
+      return;
+    }
+
     setIsGrantingTalent(true);
     try {
+      if (savedFirst && !(await saveCurrentDepartment({ quiet: true }))) return;
+
       const studentIds = filteredList.map(s => s.id);
       const res = await grantAttendanceTalents(studentIds, format(date, 'yyyy-MM-dd'));
 
@@ -166,9 +191,9 @@ export default function AttendancePage() {
 
       const count = res.data?.count ?? 0;
       if (count === 0) {
-        toast.info('새로 부여할 대상이 없습니다. (출석 저장이 안 됐거나 이미 부여된 학생만 있습니다)');
+        toast.info(`${savedFirst ? '출석을 저장했습니다. ' : ''}출석한 학생은 모두 이미 오늘 출석 달란트를 받았습니다.`);
       } else {
-        toast.success(`${count}명에게 ${res.data?.amount ?? 2}달란트씩 부여했습니다.`);
+        toast.success(`${savedFirst ? '출석을 저장하고 ' : ''}${count}명에게 ${res.data?.amount ?? 2}달란트씩 부여했습니다.`);
       }
     } finally {
       setIsGrantingTalent(false);
@@ -210,7 +235,7 @@ export default function AttendancePage() {
             <QrCode className="mr-2 h-4 w-4" />
             QR 출석 체크
           </Button>
-          <Button variant="outline" onClick={handleGrantTalent} disabled={isGrantingTalent} className="flex-auto sm:flex-none">
+          <Button variant="outline" onClick={handleGrantTalent} disabled={isGrantingTalent || isSaving || isLoading} className="flex-auto sm:flex-none">
             {isGrantingTalent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Coins className="mr-2 h-4 w-4" />}
             달란트 일괄 부여
           </Button>

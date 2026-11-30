@@ -8,13 +8,14 @@ type StudentRow = Database['public']['Tables']['students']['Row'];
 
 const getStudents = vi.fn();
 const getAttendanceByDate = vi.fn();
+const getTalentHistory = vi.fn();
 
 vi.mock('@/lib/actions/student', () => ({ getStudents: () => getStudents() }));
 vi.mock('@/lib/actions/attendance', () => ({ getAttendanceByDate: (d: string) => getAttendanceByDate(d) }));
 vi.mock('@/lib/actions/user', () => ({ isMasterAdmin: vi.fn().mockResolvedValue(false) }));
 vi.mock('@/lib/actions/talent', () => ({
   getTalentRules: vi.fn().mockResolvedValue({ success: true, data: [] }),
-  getTalentHistory: vi.fn(),
+  getTalentHistory: (f: unknown) => getTalentHistory(f),
   resetAllTalents: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -23,15 +24,17 @@ vi.mock('@/components/talent/talent-bulk-grant-dialog', () => ({ TalentBulkGrant
 vi.mock('@/components/talent/talent-passbook-dialog', () => ({
   TalentPassbookDialog: ({
     student,
+    focusPassbook,
     onClose,
     onChanged,
   }: {
     student: StudentRow | null;
+    focusPassbook?: boolean;
     onClose: () => void;
     onChanged: () => void;
   }) =>
     student ? (
-      <div data-testid="passbook">
+      <div data-testid="passbook" data-focus={String(!!focusPassbook)}>
         <button onClick={onChanged}>통장-갱신</button>
         <button onClick={onClose}>통장-닫기</button>
       </div>
@@ -46,6 +49,7 @@ describe('TalentPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
+    getTalentHistory.mockResolvedValue({ success: true, data: [] });
     getStudents.mockResolvedValue({
       success: true,
       data: [student(1, '김하은', 10), student(2, '박준서', 4), student(3, '이서윤', 0)],
@@ -128,5 +132,38 @@ describe('TalentPage', () => {
     expect(document.getElementById('talent-card-3')!.className).toContain('ring-2');
     expect(document.getElementById('talent-card-1')!.className).not.toContain('ring-2');
   });
-});
 
+  it('P-05: 카드의 통장 버튼은 통장 표 위치로 바로 열고, 부여 버튼은 입력부부터 연다', async () => {
+    const user = userEvent.setup();
+    render(<TalentPage />);
+    await screen.findByText('김하은');
+
+    await user.click(screen.getByRole('button', { name: '김하은 달란트 통장 보기' }));
+    expect(screen.getByTestId('passbook').getAttribute('data-focus')).toBe('true');
+    await user.click(screen.getByText('통장-닫기'));
+
+    const card = document.getElementById('talent-card-1')!;
+    await user.click(within(card).getByRole('button', { name: /^부여$/ }));
+    expect(screen.getByTestId('passbook').getAttribute('data-focus')).toBe('false');
+  });
+
+  it('P-06: 카드에 오늘 받은 달란트를 보여준다 (사용은 빼고, 정정은 차감)', async () => {
+    getTalentHistory.mockResolvedValue({
+      success: true,
+      data: [
+        { id: 1, student_id: 1, type: 'grant', amount: 2, category: 'attendance', corrects_id: null },
+        { id: 2, student_id: 1, type: 'grant', amount: 5, category: 'evangelism', corrects_id: null },
+        { id: 3, student_id: 1, type: 'deduct', amount: 5, category: 'evangelism', corrects_id: 2 },
+        { id: 4, student_id: 1, type: 'deduct', amount: 3, category: 'use', corrects_id: null },
+        { id: 5, student_id: 3, type: 'grant', amount: 1, category: 'verse', corrects_id: null },
+      ],
+    });
+    render(<TalentPage />);
+    await screen.findByText('김하은');
+
+    expect(getTalentHistory).toHaveBeenCalledWith({ startDate: expect.stringMatching(/T15:00:00\.000Z$/) });
+    expect(within(document.getElementById('talent-card-1')!).getByText('· 오늘 +2')).toBeInTheDocument();
+    expect(within(document.getElementById('talent-card-3')!).getByText('· 오늘 +1')).toBeInTheDocument();
+    expect(within(document.getElementById('talent-card-2')!).queryByText(/오늘/)).not.toBeInTheDocument();
+  });
+});

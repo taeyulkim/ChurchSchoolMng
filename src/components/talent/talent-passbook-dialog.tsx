@@ -73,12 +73,14 @@ async function fetchEntries(studentId: number): Promise<PassbookEntry[] | null> 
 interface TalentPassbookDialogProps {
   student: StudentRow | null;
   initialMode: Mode;
+  /** true면 창을 열 때 입력부 대신 통장 표 위치로 바로 이동합니다 (카드의 '통장' 버튼). */
+  focusPassbook?: boolean;
   rules: TalentRule[];
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function TalentPassbookDialog({ student, initialMode, rules, onClose, onChanged }: TalentPassbookDialogProps) {
+export function TalentPassbookDialog({ student, initialMode, focusPassbook = false, rules, onClose, onChanged }: TalentPassbookDialogProps) {
   return (
     <Dialog open={!!student} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[calc(100%-1rem)] p-3 sm:max-w-[680px] sm:p-4 max-h-[92vh] overflow-y-auto">
@@ -91,6 +93,7 @@ export function TalentPassbookDialog({ student, initialMode, rules, onClose, onC
             key={student.id}
             student={student}
             initialMode={initialMode}
+            focusPassbook={focusPassbook}
             rules={rules}
             onChanged={onChanged}
           />
@@ -103,11 +106,12 @@ export function TalentPassbookDialog({ student, initialMode, rules, onClose, onC
 interface PassbookBodyProps {
   student: StudentRow;
   initialMode: Mode;
+  focusPassbook: boolean;
   rules: TalentRule[];
   onChanged: () => void;
 }
 
-function PassbookBody({ student, initialMode, rules, onChanged }: PassbookBodyProps) {
+function PassbookBody({ student, initialMode, focusPassbook, rules, onChanged }: PassbookBodyProps) {
   const [entries, setEntries] = useState<PassbookEntry[] | null>(null);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -118,6 +122,8 @@ function PassbookBody({ student, initialMode, rules, onChanged }: PassbookBodyPr
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const passbookRef = useRef<HTMLDivElement>(null);
+  const hasFocusedPassbook = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -141,6 +147,13 @@ function PassbookBody({ student, initialMode, rules, onChanged }: PassbookBodyPr
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [entries]);
+
+  // '통장' 버튼으로 열었으면 통장 표가 그려진 뒤 한 번만 그 위치로 이동합니다.
+  useEffect(() => {
+    if (!focusPassbook || entries === null || hasFocusedPassbook.current) return;
+    hasFocusedPassbook.current = true;
+    passbookRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [focusPassbook, entries]);
 
   const reload = async () => {
     const result = await fetchEntries(student.id);
@@ -395,7 +408,11 @@ function PassbookBody({ student, initialMode, rules, onChanged }: PassbookBodyPr
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border-[1.5px] border-teal-300 bg-teal-50/30 dark:border-teal-800 dark:bg-teal-950/20">
+      <div
+        ref={passbookRef}
+        data-testid="passbook-table"
+        className="scroll-mt-2 overflow-hidden rounded-xl border-[1.5px] border-teal-300 bg-teal-50/30 dark:border-teal-800 dark:bg-teal-950/20"
+      >
         <div className="flex items-baseline justify-between bg-teal-100/70 px-3.5 pb-2 pt-2.5 font-bold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
           달란트 통장
           <small className="text-[11px] font-medium opacity-85">행을 누르면 기록자 확인 · 정정</small>

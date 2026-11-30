@@ -35,7 +35,7 @@ import { toast } from 'sonner';
 
 import { getStudents } from '@/lib/actions/student';
 import { getAttendanceByDate } from '@/lib/actions/attendance';
-import { getKstDateString } from '@/lib/date-kst';
+import { getKstDateString, getKstDayStartIso } from '@/lib/date-kst';
 import { ACTIVE_DEPARTMENTS } from '@/lib/departments';
 import { getTalentHistory, getTalentRules, resetAllTalents } from '@/lib/actions/talent';
 import { isMasterAdmin } from '@/lib/actions/user';
@@ -77,7 +77,9 @@ export default function TalentPage() {
   const [departmentFilter, setDepartmentFilter] = useState('전체');
   const [talentsData, setTalentsData] = useState<StudentRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [passbook, setPassbook] = useState<{ student: StudentRow; mode: 'grant' | 'use' } | null>(null);
+  const [passbook, setPassbook] = useState<{ student: StudentRow; mode: 'grant' | 'use'; focusPassbook: boolean } | null>(null);
+  /** 학생별 오늘(한국 날짜) 받은 달란트 (부여 − 정정, 사용은 제외) */
+  const [todayGain, setTodayGain] = useState<Record<number, number>>({});
   const [rules, setRules] = useState<TalentRule[]>(DEFAULT_TALENT_RULES);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -100,13 +102,23 @@ export default function TalentPage() {
   // 첫 로딩에만 스피너를 보여줍니다. 부여/사용 후 갱신할 때 목록을 스피너로 바꾸면
   // 페이지 높이가 줄어 스크롤이 맨 위로 튀므로, 목록을 그대로 둔 채 값만 갱신합니다.
   const loadData = async () => {
-    const [res, masterCheck, rulesRes, attendanceRes] = await Promise.all([
+    const [res, masterCheck, rulesRes, attendanceRes, todayRes] = await Promise.all([
       getStudents(),
       isMasterAdmin(),
       getTalentRules(),
       getAttendanceByDate(getKstDateString()),
+      getTalentHistory({ startDate: getKstDayStartIso() }),
     ]);
     setIsMaster(masterCheck);
+    if (todayRes?.success && todayRes.data) {
+      const gain: Record<number, number> = {};
+      todayRes.data.forEach((e) => {
+        if (e.student_id == null || normalizeCategory(e) === 'use') return;
+        if (e.type === 'grant') gain[e.student_id] = (gain[e.student_id] ?? 0) + e.amount;
+        else if (e.corrects_id != null) gain[e.student_id] = (gain[e.student_id] ?? 0) - e.amount;
+      });
+      setTodayGain(gain);
+    }
     if (rulesRes.success && rulesRes.data) setRules(rulesRes.data);
     if (attendanceRes.success && attendanceRes.data) {
       setPresentIds(
@@ -154,8 +166,8 @@ export default function TalentPage() {
     }, 200);
   };
 
-  const openPassbook = (student: StudentRow, mode: 'grant' | 'use') => {
-    setPassbook({ student, mode });
+  const openPassbook = (student: StudentRow, mode: 'grant' | 'use', focusPassbook = false) => {
+    setPassbook({ student, mode, focusPassbook });
   };
 
   const handleQrFound = (student: StudentRow) => {
@@ -367,7 +379,19 @@ export default function TalentPage() {
                   <Coins className="h-5 w-5" />
                   {(student.total_talents || 0).toLocaleString()}
                 </div>
-                <div className="text-xs font-medium text-muted-foreground">누적 달란트</div>
+                <div className="text-xs font-medium text-muted-foreground">
+                  누적 달란트
+                  {(todayGain[student.id] ?? 0) !== 0 && (
+                    <span
+                      className={cn(
+                        'ml-1.5 font-semibold tabular-nums',
+                        todayGain[student.id] > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      · 오늘 {todayGain[student.id] > 0 ? '+' : '−'}{Math.abs(todayGain[student.id])}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -389,12 +413,13 @@ export default function TalentPage() {
                 사용
               </Button>
               <Button
-                variant="ghost"
-                aria-label="달란트 통장 보기"
-                className="h-9 px-2 text-muted-foreground"
-                onClick={() => openPassbook(student, 'grant')}
+                variant="outline"
+                aria-label={`${student.name} 달란트 통장 보기`}
+                className="h-9 px-3"
+                onClick={() => openPassbook(student, 'grant', true)}
               >
-                <BookOpen className="h-3.5 w-3.5" />
+                <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                통장
               </Button>
               </div>
             </div>
@@ -406,6 +431,7 @@ export default function TalentPage() {
       <TalentPassbookDialog
         student={passbook?.student ?? null}
         initialMode={passbook?.mode ?? 'grant'}
+        focusPassbook={passbook?.focusPassbook ?? false}
         rules={rules}
         onClose={() => {
           const id = passbook?.student.id;

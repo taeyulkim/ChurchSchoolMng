@@ -7,7 +7,9 @@ import type { Database } from '@/lib/supabase/database.types';
 type StudentRow = Database['public']['Tables']['students']['Row'];
 
 const upsertAttendance = vi.fn();
+const grantAttendanceTalents = vi.fn();
 const toastSuccess = vi.fn();
+const toastInfo = vi.fn();
 
 vi.mock('@/lib/actions/student', () => ({
   getStudents: vi.fn().mockResolvedValue({
@@ -27,10 +29,10 @@ vi.mock('@/lib/actions/attendance', () => ({
     data: [{ id: 1, student_id: 9, attendance_date: '2026-11-29', is_present: true }],
   }),
   upsertAttendance: (...args: unknown[]) => upsertAttendance(...args),
-  grantAttendanceTalents: vi.fn(),
+  grantAttendanceTalents: (...args: unknown[]) => grantAttendanceTalents(...args),
 }));
 vi.mock('@/components/attendance/attendance-qr-scan-dialog', () => ({ AttendanceQrScanDialog: () => null }));
-vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: vi.fn(), info: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: vi.fn(), info: (m: string) => toastInfo(m) } }));
 
 async function renderLoaded() {
   const user = userEvent.setup();
@@ -43,6 +45,7 @@ describe('AttendancePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     upsertAttendance.mockResolvedValue({ success: true, data: [] });
+    grantAttendanceTalents.mockResolvedValue({ success: true, data: { count: 2, amount: 2 } });
   });
 
   afterEach(() => {
@@ -124,5 +127,48 @@ describe('AttendancePage', () => {
     const dirty = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
+  });
+
+  it('AP-05: 저장 안 된 체크가 있을 때 달란트 일괄 부여를 누르면 먼저 확인하고, 취소하면 아무것도 하지 않는다', async () => {
+    const user = await renderLoaded();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    await user.click(screen.getByText('김하은'));
+    await user.click(screen.getByRole('button', { name: /달란트 일괄 부여/ }));
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(confirmSpy.mock.calls[0][0]).toContain('저장하지 않은 출석 체크가 1건');
+    expect(upsertAttendance).not.toHaveBeenCalled();
+    expect(grantAttendanceTalents).not.toHaveBeenCalled();
+  });
+
+  it('AP-06: 확인하면 출석을 저장한 다음 달란트를 부여하고, 한 번에 안내한다', async () => {
+    const user = await renderLoaded();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    await user.click(screen.getByText('김하은'));
+    await user.click(screen.getByText('이서윤'));
+    await user.click(screen.getByRole('button', { name: /달란트 일괄 부여/ }));
+
+    await waitFor(() => expect(grantAttendanceTalents).toHaveBeenCalledTimes(1));
+    expect(upsertAttendance).toHaveBeenCalledTimes(1);
+    expect(upsertAttendance.mock.invocationCallOrder[0]).toBeLessThan(grantAttendanceTalents.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('출석을 저장하고 2명에게 2달란트씩 부여했습니다.'));
+    // 저장 안내가 따로 한 번 더 뜨지 않음
+    expect(toastSuccess).toHaveBeenCalledTimes(1);
+
+    const bar = screen.getByRole('region', { name: '출석 저장' });
+    expect(within(bar).getByText('저장된 상태입니다')).toBeInTheDocument();
+  });
+
+  it('AP-07: 저장된 상태에서 출석한 학생이 없으면 서버에 요청하지 않고 안내만 한다', async () => {
+    const user = await renderLoaded();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+
+    await user.click(screen.getByRole('button', { name: /달란트 일괄 부여/ }));
+
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(grantAttendanceTalents).not.toHaveBeenCalled();
+    expect(toastInfo).toHaveBeenCalledWith('어린이부에 출석으로 체크된 학생이 없습니다.');
   });
 });

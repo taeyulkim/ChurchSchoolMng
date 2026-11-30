@@ -42,6 +42,13 @@ export function getKstMonthStartIso(at: Date = new Date()): string {
   return new Date(Date.UTC(Number(year), Number(month) - 1, 1) - KST_OFFSET_MS).toISOString();
 }
 
+/** 한국 시간(KST) 기준 오늘 0시를 UTC ISO 문자열로 반환합니다 (DB timestamptz 비교용). */
+export function getKstDayStartIso(at: Date = new Date()): string {
+  const { year, month, day } = getKstParts(at);
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)) - KST_OFFSET_MS).toISOString();
+}
+
 /** 한국 시간(KST) 기준 오늘 날짜를 'yyyy-MM-dd' 형식으로 반환합니다. */
 export function getKstDateString(at: Date = new Date()): string {
   const { year, month, day } = getKstParts(at);
