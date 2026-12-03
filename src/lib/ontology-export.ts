@@ -344,8 +344,23 @@ export function toCsv(headers: readonly string[], rows: CsvRow[]): string {
 
 export interface OntologyFile {
   name: string;
-  /** Windows 엑셀에서 한글이 깨지지 않도록 UTF-8 BOM을 붙인 CSV 본문 */
+  /**
+   * 파일 본문. BOM은 붙이지 않습니다 - 서버에서 문자열로 보내는 동안 맨 앞의 BOM이 사라지기 때문에,
+   * 파일로 저장할 때 `utf8WithBom`으로 BOM 바이트를 직접 붙입니다.
+   */
   content: string;
+}
+
+/**
+ * 문자열을 UTF-8 바이트로 바꾸고 맨 앞에 BOM(EF BB BF)을 붙입니다.
+ * Windows 엑셀은 BOM이 있어야 CSV를 UTF-8로 열어서 한글이 깨지지 않습니다.
+ */
+export function utf8WithBom(text: string): Uint8Array {
+  const body = new TextEncoder().encode(text);
+  const bytes = new Uint8Array(body.length + 3);
+  bytes.set([0xef, 0xbb, 0xbf], 0);
+  bytes.set(body, 3);
+  return bytes;
 }
 
 export interface IssueGroup {
@@ -374,14 +389,13 @@ export function reviewText(issues: ExportIssue[]): string {
 
 /** 온톨로지 입력 템플릿 CSV 5종(속회·예산은 제목 줄만)과 점검 목록 파일 */
 export function buildOntologyFiles(result: ExportResult): OntologyFile[] {
-  const BOM = '\uFEFF';
   const review = reviewText(result.issues);
   return [
-    { name: '01_members.csv', content: BOM + toCsv(MEMBER_HEADERS, result.members) },
-    { name: '02_org_roles.csv', content: BOM + toCsv(ORG_ROLE_HEADERS, result.orgRoles) },
-    { name: '03_church_school.csv', content: BOM + toCsv(CHURCH_SCHOOL_HEADERS, result.churchSchool) },
-    { name: '04_sok_groups.csv', content: BOM + toCsv(SOK_GROUP_HEADERS, []) },
-    { name: '05_budgets.csv', content: BOM + toCsv(BUDGET_HEADERS, []) },
-    { name: '_점검목록.txt', content: BOM + (review || '점검할 항목이 없습니다.') + '\n' },
+    { name: '01_members.csv', content: toCsv(MEMBER_HEADERS, result.members) },
+    { name: '02_org_roles.csv', content: toCsv(ORG_ROLE_HEADERS, result.orgRoles) },
+    { name: '03_church_school.csv', content: toCsv(CHURCH_SCHOOL_HEADERS, result.churchSchool) },
+    { name: '04_sok_groups.csv', content: toCsv(SOK_GROUP_HEADERS, []) },
+    { name: '05_budgets.csv', content: toCsv(BUDGET_HEADERS, []) },
+    { name: '_점검목록.txt', content: (review || '점검할 항목이 없습니다.') + '\n' },
   ];
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildOntologyRows,
   buildOntologyFiles,
+  utf8WithBom,
   reviewText,
   groupIssues,
   normalizeGrade,
@@ -179,16 +180,16 @@ describe('kstDate / toCsv', () => {
 });
 
 describe('buildOntologyFiles / reviewText', () => {
-  it('OE-13: CSV 5종과 점검 목록을 만들고, 속회·예산은 제목 줄만 둔다 (엑셀용 BOM 포함)', () => {
+  it('OE-13: CSV 5종과 점검 목록을 만들고, 속회·예산은 제목 줄만 둔다 (BOM은 저장할 때 붙이므로 본문에는 없다)', () => {
     const r = buildOntologyRows([student({ id: 1, name: '가' })], [teacher({ id: 'u1', name: '이사랑' })], { year: 2026, consent: 'N' });
     const files = buildOntologyFiles(r);
 
     expect(files.map((f) => f.name)).toEqual([
       '01_members.csv', '02_org_roles.csv', '03_church_school.csv', '04_sok_groups.csv', '05_budgets.csv', '_점검목록.txt',
     ]);
-    expect(files.every((f) => f.content.startsWith('﻿'))).toBe(true);
-    expect(files[3].content.replace('﻿', '').trim().split('\r\n')).toHaveLength(1);
-    expect(files[4].content.replace('﻿', '').trim().split('\r\n')).toHaveLength(1);
+    expect(files.some((f) => f.content.includes(String.fromCharCode(0xfeff)))).toBe(false);
+    expect(files[3].content.trim().split('\r\n')).toHaveLength(1);
+    expect(files[4].content.trim().split('\r\n')).toHaveLength(1);
     expect(files[0].content).toContain('S0001');
   });
 
@@ -202,5 +203,15 @@ describe('buildOntologyFiles / reviewText', () => {
     expect(text).toContain('대상 2건: T001, T002');
     expect(text).not.toContain('이사랑');
     expect(groupIssues(r.issues)).toHaveLength(1);
+  });
+});
+
+describe('utf8WithBom', () => {
+  it('OE-15: 맨 앞에 BOM 바이트(EF BB BF)를 붙이고, 한글은 UTF-8로 그대로 담는다 (엑셀에서 안 깨지는 조건)', () => {
+    const bytes = utf8WithBom('유아부,1');
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder('utf-8', { ignoreBOM: false }).decode(bytes)).toBe('유아부,1');
+    // BOM 뒤는 평범한 UTF-8: '유'의 UTF-8 바이트는 EC 9C A0
+    expect([...bytes.slice(3, 6)]).toEqual([0xec, 0x9c, 0xa0]);
   });
 });

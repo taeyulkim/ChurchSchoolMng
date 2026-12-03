@@ -16,6 +16,7 @@ import {
   type TeacherGender,
 } from '@/lib/actions/ontology';
 import { isMasterAdmin } from '@/lib/actions/user';
+import { utf8WithBom } from '@/lib/ontology-export';
 
 const GENDER_LABEL: Record<TeacherGender, string> = { male: '남', female: '여' };
 
@@ -109,7 +110,8 @@ export default function OntologyExportPage() {
       }
       const zip = new JSZip();
       const folder = zip.folder('csv')!;
-      res.data.files.forEach((f) => folder.file(f.name, f.content));
+      // 엑셀에서 한글이 깨지지 않도록 BOM 바이트를 직접 붙여 넣습니다.
+      res.data.files.forEach((f) => folder.file(f.name, utf8WithBom(f.content)));
       const blob = await zip.generateAsync({ type: 'blob' });
       const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       saveAs(blob, `ontology-input_${res.data.year}_${today}.zip`);

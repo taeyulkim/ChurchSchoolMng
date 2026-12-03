@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import JSZip from 'jszip';
 import OntologyExportPage from '../page';
 import type { OntologyPreview } from '@/lib/actions/ontology';
 
@@ -114,8 +115,13 @@ describe('온톨로지 내보내기 화면', () => {
     confirm.mockRestore();
   });
 
-  it('OP-05: 내려받기는 서버에서 만든 파일을 ZIP으로 묶어 저장한다', async () => {
+  it('OP-05: 내려받기는 서버에서 만든 파일을 ZIP으로 묶어 저장하고, 각 파일 맨 앞에 BOM 바이트를 붙인다', async () => {
     const user = userEvent.setup();
+    const added: { name: string; data: unknown }[] = [];
+    const fileSpy = vi.spyOn(JSZip.prototype, 'file').mockImplementation(function (this: JSZip, name: unknown, data?: unknown) {
+      if (typeof name === 'string' && data !== undefined) added.push({ name, data });
+      return this;
+    } as never);
     getOntologyPreview.mockResolvedValue({ success: true, data: preview({ teachersMissingGender: 0 }) });
     render(<OntologyExportPage />);
 
@@ -128,5 +134,12 @@ describe('온톨로지 내보내기 화면', () => {
     const [blob, name] = saveAs.mock.calls[0];
     expect(blob).toBeInstanceOf(Blob);
     expect(name).toMatch(/^ontology-input_2026_\d{8}\.zip$/);
+
+    // 한글이 깨지지 않도록: 문자열이 아니라 [EF BB BF] + UTF-8 바이트로 넣는다
+    expect(added).toHaveLength(1);
+    const data = added[0].data as Uint8Array;
+    expect(data).toBeInstanceOf(Uint8Array);
+    expect([...data.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    fileSpy.mockRestore();
   });
 });

@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
-import { buildOntologyRows, buildOntologyFiles, reviewText } from '../src/lib/ontology-export.ts';
+import { buildOntologyRows, buildOntologyFiles, reviewText, utf8WithBom } from '../src/lib/ontology-export.ts';
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -71,7 +71,7 @@ const teachers = await fetchAll('profiles', 'id, name, department, birth_date, c
 const result = buildOntologyRows(students, teachers, { year, consent });
 
 mkdirSync(outDir, { recursive: true });
-buildOntologyFiles(result).forEach((f) => writeFileSync(join(outDir, f.name), f.content, 'utf8'));
+buildOntologyFiles(result).forEach((f) => writeFileSync(join(outDir, f.name), utf8WithBom(f.content)));
 
 const review = reviewText(result.issues);
 
