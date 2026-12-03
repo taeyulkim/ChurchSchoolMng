@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { UserCog, Users, ScrollText, GraduationCap, Coins, ChevronRight } from 'lucide-react';
+import { UserCog, Users, ScrollText, GraduationCap, Coins, FileDown, ChevronRight } from 'lucide-react';
 import { isMasterAdmin } from '@/lib/actions/user';
 
 export default async function SettingsPage() {
@@ -77,6 +77,24 @@ export default async function SettingsPage() {
               <div>
                 <p className="font-semibold">달란트 규정</p>
                 <p className="text-sm text-muted-foreground">출석, 암송, 전도 등 항목별 부여 금액을 설정합니다.</p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+          </Link>
+        )}
+
+        {isMaster && (
+          <Link
+            href="/settings/ontology-export"
+            className="flex items-center justify-between rounded-2xl border bg-card p-5 shadow-sm hover:border-primary/30 hover:shadow-md transition-all group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                <FileDown className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-semibold">온톨로지 내보내기</p>
+                <p className="text-sm text-muted-foreground">학생·교사 정보를 교회 온톨로지 입력 템플릿(CSV)으로 내려받습니다.</p>
               </div>
             </div>
             <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />

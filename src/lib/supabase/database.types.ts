@@ -19,6 +19,7 @@ export interface Database {
           permissions: Json | null
           birth_date: string | null
           photo_path: string | null
+          gender: 'male' | 'female' | null
           created_at: string | null
         }
         Insert: {
@@ -30,6 +31,7 @@ export interface Database {
           permissions?: Json | null
           birth_date?: string | null
           photo_path?: string | null
+          gender?: 'male' | 'female' | null
           created_at?: string | null
         }
         Update: {
@@ -41,6 +43,7 @@ export interface Database {
           permissions?: Json | null
           birth_date?: string | null
           photo_path?: string | null
+          gender?: 'male' | 'female' | null
           created_at?: string | null
         }
       }

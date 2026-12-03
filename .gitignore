@@ -53,3 +53,6 @@ Thumbs.db
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 온톨로지 내보내기 결과 (학생·교사 실명·연락처가 들어가므로 Git에 올리지 않습니다)
+/ontology-export/
