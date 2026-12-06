@@ -4,8 +4,10 @@ import {
   ClipboardCheck,
   Coins,
   CalendarDays,
+  HandHeart,
   Package,
   Receipt,
+  UsersRound,
   MessageSquareMore,
   FileText,
   Settings,
@@ -59,6 +61,18 @@ export const mainNavItems: NavItem[] = [
  * 서브 네비게이션 메뉴 (더보기에 포함)
  */
 export const subNavItems: NavItem[] = [
+  {
+    label: '반 편성',
+    href: '/classes',
+    icon: UsersRound,
+    description: '연도별 분반과 모둠',
+  },
+  {
+    label: '예배위원',
+    href: '/duties',
+    icon: HandHeart,
+    description: '주일별 예배 섬김이',
+  },
   {
     label: '일정 관리',
     href: '/schedule',

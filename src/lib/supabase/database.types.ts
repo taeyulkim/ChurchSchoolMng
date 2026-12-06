@@ -353,6 +353,90 @@ export interface Database {
           updated_at?: string
         }
       }
+      class_groups: {
+        Row: {
+          id: number
+          year: number
+          department: '유치부' | '어린이부' | '청소년부'
+          kind: 'class' | 'team'
+          name: string
+          sort_order: number
+          teachers: { profile_id: string | null; name: string }[]
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          year: number
+          department: '유치부' | '어린이부' | '청소년부'
+          kind: 'class' | 'team'
+          name: string
+          sort_order?: number
+          teachers?: { profile_id: string | null; name: string }[]
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          year?: number
+          department?: '유치부' | '어린이부' | '청소년부'
+          kind?: 'class' | 'team'
+          name?: string
+          sort_order?: number
+          teachers?: { profile_id: string | null; name: string }[]
+          created_at?: string
+        }
+      }
+      class_group_members: {
+        Row: {
+          student_id: number
+          year: number
+          kind: 'class' | 'team'
+          group_id: number
+        }
+        Insert: {
+          student_id: number
+          year: number
+          kind: 'class' | 'team'
+          group_id: number
+        }
+        Update: {
+          student_id?: number
+          year?: number
+          kind?: 'class' | 'team'
+          group_id?: number
+        }
+      }
+      worship_duties: {
+        Row: {
+          id: number
+          department: '유치부' | '어린이부' | '청소년부'
+          duty_date: string
+          role: 'prayer' | 'offering' | 'sermon' | 'benediction' | 'announcement'
+          profile_id: string | null
+          student_id: number | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          department: '유치부' | '어린이부' | '청소년부'
+          duty_date: string
+          role: 'prayer' | 'offering' | 'sermon' | 'benediction' | 'announcement'
+          profile_id?: string | null
+          student_id?: number | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          department?: '유치부' | '어린이부' | '청소년부'
+          duty_date?: string
+          role?: 'prayer' | 'offering' | 'sermon' | 'benediction' | 'announcement'
+          profile_id?: string | null
+          student_id?: number | null
+          name?: string
+          updated_at?: string
+        }
+      }
     }
     Views: {
       [_ in never]: never
