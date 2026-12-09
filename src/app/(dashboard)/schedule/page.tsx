@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { format, isSameWeek, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { CalendarIcon, Plus, Search, MapPin, Clock, Loader2 } from 'lucide-react';
+import { CalendarIcon, Plus, Search, MapPin, Clock, Loader2, FileSpreadsheet } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { EventForm } from '@/components/schedule/event-form';
 import { getScheduleItems, ScheduleItem } from '@/lib/actions/schedule';
-import { getCurrentProfile } from '@/lib/actions/user';
+import { getCurrentProfile, isMasterAdmin } from '@/lib/actions/user';
 
 const EVENT_TYPE_LABEL: Record<string, string> = {
   special: '특별 행사',
@@ -29,7 +30,14 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
 };
 
 function formatEventTime(event: ScheduleItem): string {
-  const start = format(parseISO(event.event_date), 'a h:mm', { locale: ko });
+  const startDate = parseISO(event.event_date);
+  // 연간 교육계획에서 시작 시각 없이 올린 행사는 0시로 저장된 종일 일정입니다.
+  if (format(startDate, 'HH:mm') === '00:00') {
+    if (!event.end_date) return '종일';
+    const endDate = parseISO(event.end_date);
+    return format(endDate, 'yyyy-MM-dd') === format(startDate, 'yyyy-MM-dd') ? '종일' : `종일 (~${format(endDate, 'M/d')})`;
+  }
+  const start = format(startDate, 'a h:mm', { locale: ko });
   if (!event.end_date) return start;
   const end = format(parseISO(event.end_date), 'a h:mm', { locale: ko });
   return `${start} - ${end}`;
@@ -43,11 +51,14 @@ export default function SchedulePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [detailEvent, setDetailEvent] = useState<ScheduleItem | null>(null);
   const [editEvent, setEditEvent] = useState<ScheduleItem | null>(null);
+  const [canManagePlan, setCanManagePlan] = useState(false);
 
   const fetchEvents = async () => {
     setIsLoading(true);
     const profileRes = await getCurrentProfile();
     const myDepartment = profileRes.success ? profileRes.data?.department : null;
+    const isAdmin = profileRes.success && profileRes.data?.role === 'admin' && profileRes.data?.status === 'approved';
+    setCanManagePlan(isAdmin || (await isMasterAdmin()));
     const res = await getScheduleItems(myDepartment);
     if (res.success && res.data) {
       setEvents(res.data);
@@ -72,10 +83,20 @@ export default function SchedulePage() {
           <h1 className="text-2xl font-bold tracking-tight">일정 관리</h1>
           <p className="text-sm text-muted-foreground">교회 학교의 주요 행사 및 일정을 관리합니다.</p>
         </div>
-        <Button className="w-full sm:w-auto shadow-sm" onClick={() => setIsAddOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          새 일정 등록
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {canManagePlan && (
+            <Button variant="outline" className="w-full sm:w-auto shadow-sm" asChild>
+              <Link href="/schedule/annual-plan">
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                연간 교육계획
+              </Link>
+            </Button>
+          )}
+          <Button className="w-full sm:w-auto shadow-sm" onClick={() => setIsAddOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            새 일정 등록
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

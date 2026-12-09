@@ -11,9 +11,9 @@ type EventInsert = Database['public']['Tables']['events']['Insert'];
 type EventUpdate = Database['public']['Tables']['events']['Update'];
 
 const MOCK_EVENTS: EventRow[] = [
-  { id: 1, title: '여름 성경 학교', event_date: new Date(Date.now() + 5 * 86400000).toISOString(), end_date: null, location: '본당', type: 'special', department: null, created_at: new Date().toISOString() },
-  { id: 2, title: '교사 기도회', event_date: new Date(Date.now() + 2 * 86400000).toISOString(), end_date: null, location: '소예배실', type: 'meeting', department: null, created_at: new Date().toISOString() },
-  { id: 3, title: '주일 학교 예배', event_date: new Date(Date.now() + 12 * 86400000).toISOString(), end_date: null, location: '본당', type: 'worship', department: null, created_at: new Date().toISOString() },
+  { id: 1, title: '여름 성경 학교', event_date: new Date(Date.now() + 5 * 86400000).toISOString(), end_date: null, location: '본당', type: 'special', department: null, plan_kind: null, plan_key: null, created_at: new Date().toISOString() },
+  { id: 2, title: '교사 기도회', event_date: new Date(Date.now() + 2 * 86400000).toISOString(), end_date: null, location: '소예배실', type: 'meeting', department: null, plan_kind: null, plan_key: null, created_at: new Date().toISOString() },
+  { id: 3, title: '주일 학교 예배', event_date: new Date(Date.now() + 12 * 86400000).toISOString(), end_date: null, location: '본당', type: 'worship', department: null, plan_kind: null, plan_key: null, created_at: new Date().toISOString() },
 ];
 
 /**

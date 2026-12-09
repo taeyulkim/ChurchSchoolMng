@@ -199,6 +199,8 @@ export interface Database {
           location: string | null
           type: 'special' | 'meeting' | 'worship'
           department: '유아부' | '유치부' | '어린이부' | '청소년부' | '청년부' | null
+          plan_kind: 'weekly' | 'event' | null
+          plan_key: string | null
           created_at: string | null
         }
         Insert: {
@@ -209,6 +211,8 @@ export interface Database {
           location?: string | null
           type: 'special' | 'meeting' | 'worship'
           department?: '유아부' | '유치부' | '어린이부' | '청소년부' | '청년부' | null
+          plan_kind?: 'weekly' | 'event' | null
+          plan_key?: string | null
           created_at?: string | null
         }
         Update: {
@@ -219,6 +223,8 @@ export interface Database {
           location?: string | null
           type?: 'special' | 'meeting' | 'worship'
           department?: '유아부' | '유치부' | '어린이부' | '청소년부' | '청년부' | null
+          plan_kind?: 'weekly' | 'event' | null
+          plan_key?: string | null
           created_at?: string | null
         }
       }
@@ -434,6 +440,53 @@ export interface Database {
           profile_id?: string | null
           student_id?: number | null
           name?: string
+          updated_at?: string
+        }
+      }
+      weekly_plans: {
+        Row: {
+          id: number
+          department: '유치부' | '어린이부' | '청소년부'
+          plan_date: string
+          start_time: string
+          end_time: string | null
+          season: string | null
+          sermon_title: string
+          scripture: string | null
+          memory_verse: string | null
+          level: string | null
+          material: string | null
+          note: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          department: '유치부' | '어린이부' | '청소년부'
+          plan_date: string
+          start_time?: string
+          end_time?: string | null
+          season?: string | null
+          sermon_title: string
+          scripture?: string | null
+          memory_verse?: string | null
+          level?: string | null
+          material?: string | null
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          department?: '유치부' | '어린이부' | '청소년부'
+          plan_date?: string
+          start_time?: string
+          end_time?: string | null
+          season?: string | null
+          sermon_title?: string
+          scripture?: string | null
+          memory_verse?: string | null
+          level?: string | null
+          material?: string | null
+          note?: string | null
           updated_at?: string
         }
       }
