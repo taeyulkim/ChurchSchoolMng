@@ -612,6 +612,35 @@ export interface Database {
           recorded_by?: string | null
         }
       }
+      export_keys: {
+        Row: {
+          id: number
+          label: string
+          key_hash: string
+          created_by: string | null
+          created_at: string
+          last_used_at: string | null
+          revoked_at: string | null
+        }
+        Insert: {
+          id?: number
+          label: string
+          key_hash: string
+          created_by?: string | null
+          created_at?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+        }
+        Update: {
+          id?: number
+          label?: string
+          key_hash?: string
+          created_by?: string | null
+          created_at?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+        }
+      }
     }
     Views: {
       [_ in never]: never
