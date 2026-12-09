@@ -39,7 +39,7 @@ export function BottomNav({ permissions = {} }: { permissions?: Record<string, b
 
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden glass-strong safe-bottom">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden glass-strong safe-bottom print:hidden">
         <div className="flex items-center justify-around px-1 py-1">
           {filteredMainItems.map((item) => {
             const active = isActive(item.href);

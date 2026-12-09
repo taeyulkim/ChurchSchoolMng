@@ -63,6 +63,7 @@ describe('Navigation', () => {
     expect(hrefs).toContain('/counseling');
     expect(hrefs).toContain('/classes');
     expect(hrefs).toContain('/duties');
+    expect(hrefs).toContain('/dp');
   });
 
   // N-02: mainNavItems 구조 검증

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { UserCog, Users, ScrollText, GraduationCap, Coins, FileDown, ChevronRight } from 'lucide-react';
+import { UserCog, Users, ScrollText, GraduationCap, Coins, FileDown, ChevronRight, Sprout } from 'lucide-react';
 import { isMasterAdmin } from '@/lib/actions/user';
 
 export default async function SettingsPage() {
@@ -77,6 +77,24 @@ export default async function SettingsPage() {
               <div>
                 <p className="font-semibold">달란트 규정</p>
                 <p className="text-sm text-muted-foreground">출석, 암송, 전도 등 항목별 부여 금액을 설정합니다.</p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+          </Link>
+        )}
+
+        {isMaster && (
+          <Link
+            href="/settings/dp-rules"
+            className="flex items-center justify-between rounded-2xl border bg-card p-5 shadow-sm hover:border-primary/30 hover:shadow-md transition-all group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Sprout className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-semibold">DP 기준표</p>
+                <p className="text-sm text-muted-foreground">디사이플 포인트 항목별 점수를 설정합니다.</p>
               </div>
             </div>
             <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />

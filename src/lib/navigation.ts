@@ -5,6 +5,7 @@ import {
   Coins,
   CalendarDays,
   HandHeart,
+  Sprout,
   Package,
   Receipt,
   UsersRound,
@@ -72,6 +73,12 @@ export const subNavItems: NavItem[] = [
     href: '/duties',
     icon: HandHeart,
     description: '주일별 예배 섬김이',
+  },
+  {
+    label: '디사이플 포인트',
+    href: '/dp',
+    icon: Sprout,
+    description: '어린이부 DP 입력·미션·현황',
   },
   {
     label: '일정 관리',

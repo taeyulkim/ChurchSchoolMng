@@ -33,7 +33,7 @@ export function Header({ profile }: { profile?: ProfileRow }) {
   const initial = name.charAt(0);
 
   return (
-    <header className="sticky top-0 z-50 glass-strong safe-top">
+    <header className="sticky top-0 z-50 glass-strong safe-top print:hidden">
       <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
         {/* 사이드바 토글 (데스크톱) */}
         <Button

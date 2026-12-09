@@ -44,7 +44,7 @@ export function Sidebar({ permissions = {} }: { permissions?: Record<string, boo
   return (
     <aside
       className={cn(
-        'hidden lg:flex flex-col border-r border-sidebar-border bg-sidebar',
+        'hidden lg:flex flex-col border-r border-sidebar-border bg-sidebar print:hidden',
         'transition-all duration-300 ease-in-out',
         isSidebarOpen ? 'w-60' : 'w-[68px]'
       )}

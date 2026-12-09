@@ -490,6 +490,128 @@ export interface Database {
           updated_at?: string
         }
       }
+      dp_rules: {
+        Row: {
+          code: string
+          label: string
+          min_points: number
+          max_points: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          label: string
+          min_points: number
+          max_points: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          label?: string
+          min_points?: number
+          max_points?: number
+          sort_order?: number
+          updated_at?: string
+        }
+      }
+      dp_transactions: {
+        Row: {
+          id: number
+          student_id: number
+          activity_date: string
+          year: number
+          code: string
+          points: number
+          kind: 'grant' | 'correct' | 'use'
+          reason: string
+          ref: string | null
+          corrects_id: number | null
+          recorded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          student_id: number
+          activity_date: string
+          year?: number
+          code: string
+          points: number
+          kind: 'grant' | 'correct' | 'use'
+          reason: string
+          ref?: string | null
+          corrects_id?: number | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          student_id?: number
+          activity_date?: string
+          year?: number
+          code?: string
+          points?: number
+          kind?: 'grant' | 'correct' | 'use'
+          reason?: string
+          ref?: string | null
+          corrects_id?: number | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+      }
+      dp_missions: {
+        Row: {
+          student_id: number
+          year: number
+          level: number
+          mission: 'A' | 'B' | 'C'
+          track: 'basic' | 'challenger'
+          completed_on: string
+          recorded_by: string | null
+        }
+        Insert: {
+          student_id: number
+          year: number
+          level: number
+          mission: 'A' | 'B' | 'C'
+          track: 'basic' | 'challenger'
+          completed_on: string
+          recorded_by?: string | null
+        }
+        Update: {
+          student_id?: number
+          year?: number
+          level?: number
+          mission?: 'A' | 'B' | 'C'
+          track?: 'basic' | 'challenger'
+          completed_on?: string
+          recorded_by?: string | null
+        }
+      }
+      dp_promotions: {
+        Row: {
+          student_id: number
+          year: number
+          level: number
+          promoted_on: string
+          recorded_by: string | null
+        }
+        Insert: {
+          student_id: number
+          year: number
+          level: number
+          promoted_on: string
+          recorded_by?: string | null
+        }
+        Update: {
+          student_id?: number
+          year?: number
+          level?: number
+          promoted_on?: string
+          recorded_by?: string | null
+        }
+      }
     }
     Views: {
       [_ in never]: never
